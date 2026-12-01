@@ -1,4 +1,4 @@
-          name: Compilar Calc Km Android
+    name: Compilar Calc Km Android
 
 on:
   push:
@@ -72,28 +72,6 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-          python3 -c '
-          p = "android/app/build.gradle.kts"
-          with open(p, "r") as f:
-              txt = f.read()
-          header = "import java.util.Properties\nimport java.io.FileInputStream\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file(\"key.properties\")\nif (keystorePropertiesFile.exists()) { keystoreProperties.load(FileInputStream(keystorePropertiesFile)) }\n"
-          signing = """
-              signingConfigs {
-                  create("release") {
-                      keyAlias = keystoreProperties.getProperty("keyAlias")
-                      keyPassword = keystoreProperties.getProperty("keyPassword")
-                      storeFile = file(keystoreProperties.getProperty("storeFile"))
-                      storePassword = keystoreProperties.getProperty("storePassword")
-                  }
-              }
-          """
-          txt = header + txt
-          txt = txt.replace("buildTypes {", signing + "\n    buildTypes {")
-          txt = txt.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
-          with open(p, "w") as f:
-              f.write(txt)
-          '
-
       - name: Compilar APK de Teste e AAB da Play Store
         run: |
           flutter build apk --release
@@ -106,3 +84,4 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
+                
