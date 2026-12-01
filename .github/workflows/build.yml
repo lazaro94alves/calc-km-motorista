@@ -1,4 +1,4 @@
-    name: Compilar Calc Km Android
+    name: Build Calc Km Android
 
 on:
   push:
@@ -10,21 +10,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar arquivos do repositorio
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configurar Java 17
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
 
-      - name: Preparar estrutura Android 16 e Permissoes
+      - name: Prepare Android 16 structure
         run: |
           mkdir -p _backup
           cp -r lib pubspec.yaml _backup/
@@ -48,19 +48,18 @@ jobs:
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
           sed -i '/<\/application>/i \        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>' android/app/src/main/AndroidManifest.xml
 
-      - name: Instalar pacotes e gerar icone
+      - name: Install packages and icon
         run: |
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Configurar assinatura do aplicativo
+      - name: Setup signing key
         run: |
           if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass calckm2026 -keypass calckm2026 -dname "CN=Calc Km, OU=Mobile, O=CalcKm, L=TerraNova, S=PE, C=BR"
-            echo "=== GUARDE ESTA CHAVE BASE64 NOS SECRETS DO GITHUB (KEYSTORE_BASE64) ==="
+            echo "=== KEYSTORE_BASE64 ==="
             base64 -w 0 android/app/upload-keystore.jks
             echo ""
-            echo "========================================================================"
           else
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
           fi
@@ -72,16 +71,15 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-      - name: Compilar APK de Teste e AAB da Play Store
+      - name: Build APK and AAB
         run: |
           flutter build apk --release
           flutter build appbundle --release
 
-      - name: Disponibilizar arquivos prontos para download
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CalcKm-Arquivos-Prontos
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
-                
