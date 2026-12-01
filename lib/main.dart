@@ -10,25 +10,22 @@ import 'package:intl/intl.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  _inicializarAdsEmSegundoPlano();
+  _iniciarAds();
   final prefs = await SharedPreferences.getInstance();
   runApp(CalcKmApp(prefs: prefs));
 }
 
-void _inicializarAdsEmSegundoPlano() async {
+void _iniciarAds() async {
   try {
-    final params = ConsentRequestParameters();
     ConsentInformation.instance.requestConsentInfoUpdate(
-      params,
+      ConsentRequestParameters(),
       () async {
         if (await ConsentInformation.instance.isConsentFormAvailable()) {
           ConsentForm.loadAndShowConsentFormIfRequired((_) {});
         }
         MobileAds.instance.initialize();
       },
-      (_) {
-        MobileAds.instance.initialize();
-      },
+      (_) => MobileAds.instance.initialize(),
     );
   } catch (_) {}
 }
@@ -36,84 +33,49 @@ void _inicializarAdsEmSegundoPlano() async {
 class CalcKmApp extends StatefulWidget {
   final SharedPreferences prefs;
   const CalcKmApp({super.key, required this.prefs});
-
   @override
   State<CalcKmApp> createState() => _CalcKmAppState();
 }
 
 class _CalcKmAppState extends State<CalcKmApp> {
-  late bool _modoEscuro;
-  late bool _cadastrado;
+  late bool _escuro;
+  late bool _ok;
 
   @override
   void initState() {
     super.initState();
-    _modoEscuro = widget.prefs.getBool('modo_escuro') ?? false;
-    _cadastrado = (widget.prefs.getString('user_nome') ?? '').isNotEmpty;
-  }
-
-  void _alternarTema() {
-    setState(() {
-      _modoEscuro = !_modoEscuro;
-    });
-    widget.prefs.setBool('modo_escuro', _modoEscuro);
-  }
-
-  void _concluirCadastro() {
-    setState(() {
-      _cadastrado = true;
-    });
+    _escuro = widget.prefs.getBool('modo_escuro') ?? false;
+    _ok = (widget.prefs.getString('user_nome') ?? '').isNotEmpty;
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeClaro = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF1F5F9),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF059669),
-        primary: const Color(0xFF059669),
-        surface: Colors.white,
-        brightness: Brightness.light,
-      ),
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-    );
-
-    final themeEscuro = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF0F172A),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF10B981),
-        primary: const Color(0xFF10B981),
-        surface: const Color(0xFF1E293B),
-        brightness: Brightness.dark,
-      ),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF1E293B),
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-    );
-
+    const verde = Color(0xFF059669);
     return MaterialApp(
       title: 'Calc Km',
       debugShowCheckedModeBanner: false,
-      theme: _modoEscuro ? themeEscuro : themeClaro,
-      home: _cadastrado
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: _escuro ? Brightness.dark : Brightness.light,
+        scaffoldBackgroundColor: _escuro ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: verde,
+          primary: _escuro ? const Color(0xFF10B981) : verde,
+          brightness: _escuro ? Brightness.dark : Brightness.light,
+        ),
+      ),
+      home: _ok
           ? TelaPrincipal(
               prefs: widget.prefs,
-              modoEscuro: _modoEscuro,
-              onAlternarTema: _alternarTema,
+              escuro: _escuro,
+              onTema: () {
+                setState(() => _escuro = !_escuro);
+                widget.prefs.setBool('modo_escuro', _escuro);
+              },
             )
           : TelaBoasVindas(
               prefs: widget.prefs,
-              onConcluir: _concluirCadastro,
+              onOk: () => setState(() => _ok = true),
             ),
     );
   }
@@ -121,33 +83,29 @@ class _CalcKmAppState extends State<CalcKmApp> {
 
 class TelaBoasVindas extends StatefulWidget {
   final SharedPreferences prefs;
-  final VoidCallback onConcluir;
-  const TelaBoasVindas({super.key, required this.prefs, required this.onConcluir});
-
+  final VoidCallback onOk;
+  const TelaBoasVindas({super.key, required this.prefs, required this.onOk});
   @override
   State<TelaBoasVindas> createState() => _TelaBoasVindasState();
 }
 
 class _TelaBoasVindasState extends State<TelaBoasVindas> {
-  final _nomeCtrl = TextEditingController();
+  final _nome = TextEditingController();
   String _veiculo = 'Carro';
 
   void _salvar() {
-    final nome = _nomeCtrl.text.trim();
-    if (nome.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Digite seu primeiro nome ou apelido para continuar.')),
-      );
+    if (_nome.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Digite seu nome ou apelido.')));
       return;
     }
-    widget.prefs.setString('user_nome', nome);
+    widget.prefs.setString('user_nome', _nome.text.trim());
     widget.prefs.setString('user_veiculo', _veiculo);
     if (_veiculo == 'Moto') {
       widget.prefs.setDouble('consumo_km_l', 35.0);
       widget.prefs.setDouble('manutencao_km', 0.08);
       widget.prefs.setDouble('meta_km', 1.30);
     }
-    widget.onConcluir();
+    widget.onOk();
   }
 
   @override
@@ -158,77 +116,58 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF059669).withOpacity(0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.speed_rounded, size: 64, color: Color(0xFF059669)),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Bem-vindo ao Calc Km',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Configure seu perfil rápido em 3 segundos. Seus dados ficam salvos apenas no seu aparelho.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: Colors.grey),
-                ),
-                const SizedBox(height: 28),
+                const Icon(Icons.speed_rounded, size: 68, color: Color(0xFF059669)),
+                const SizedBox(height: 12),
+                const Text('Bem-vindo ao Calc Km', style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                const Text('Cadastro rápido local. Sem senha e sem internet.', style: TextStyle(color: Colors.grey)),
+                const SizedBox(height: 24),
                 TextField(
-                  controller: _nomeCtrl,
+                  controller: _nome,
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
                     labelText: 'Seu primeiro nome ou apelido',
-                    hintText: 'Ex: Carlos',
                     prefixIcon: const Icon(Icons.person_outline),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Qual veículo você usa?', style: TextStyle(fontWeight: FontWeight.w600)),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 18),
                 Row(
-                  children: [
-                    Expanded(
-                      child: _BotaoVeiculo(
-                        titulo: 'Carro',
-                        icone: Icons.directions_car_filled_rounded,
-                        selecionado: _veiculo == 'Carro',
-                        onTap: () => setState(() => _veiculo = 'Carro'),
+                  children: ['Carro', 'Moto'].map((v) {
+                    final sel = _veiculo == v;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: v == 'Carro' ? 6 : 0, left: v == 'Moto' ? 6 : 0),
+                        child: InkWell(
+                          onTap: () => setState(() => _veiculo = v),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            decoration: BoxDecoration(
+                              color: sel ? const Color(0xFF059669).withOpacity(0.15) : null,
+                              border: Border.all(color: sel ? const Color(0xFF059669) : Colors.grey, width: 2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(v == 'Carro' ? Icons.directions_car : Icons.two_wheeler, size: 32, color: sel ? const Color(0xFF059669) : Colors.grey),
+                                Text(v, style: TextStyle(fontWeight: FontWeight.bold, color: sel ? const Color(0xFF059669) : null)),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _BotaoVeiculo(
-                        titulo: 'Moto',
-                        icone: Icons.two_wheeler_rounded,
-                        selecionado: _veiculo == 'Moto',
-                        onTap: () => setState(() => _veiculo = 'Moto'),
-                      ),
-                    ),
-                  ],
+                    );
+                  }).toList(),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
-                  height: 54,
+                  height: 52,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF059669),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
                     onPressed: _salvar,
-                    child: const Text('COMEÇAR AGORA', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    child: const Text('COMEÇAR AGORA', style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -240,71 +179,99 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
   }
 }
 
-class _BotaoVeiculo extends StatelessWidget {
-  final String titulo;
-  final IconData icone;
-  final bool selecionado;
-  final VoidCallback onTap;
-
-  const _BotaoVeiculo({
-    required this.titulo,
-    required this.icone,
-    required this.selecionado,
-    required this.onTap,
-  });
-
+class BannerTopo extends StatefulWidget {
+  const BannerTopo({super.key});
   @override
-  Widget build(BuildContext context) {
-    const corAtiva = Color(0xFF059669);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: selecionado ? corAtiva.withOpacity(0.15) : Colors.transparent,
-          border: Border.all(color: selecionado ? corAtiva : Colors.grey.shade400, width: 2),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Icon(icone, size: 32, color: selecionado ? corAtiva : Colors.grey),
-            const SizedBox(height: 6),
-            Text(
-              titulo,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: selecionado ? corAtiva : null,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<BannerTopo> createState() => _BannerTopoState();
 }
 
-class BannerAdTopoSeguro extends StatefulWidget {
-  const BannerAdTopoSeguro({super.key});
-
-  @override
-  State<BannerAdTopoSeguro> createState() => _BannerAdTopoSeguroState();
-}
-
-class _BannerAdTopoSeguroState extends State<BannerAdTopoSeguro> {
-  BannerAd? _bannerAd;
-  bool _carregado = false;
-
-  // ID de teste oficial do Google AdMob. Substitua pelo seu ID real antes de publicar na Play Store.
-  final String _adUnitId = 'ca-app-pub-3940256099942544/9214589741';
+class _BannerTopoState extends State<BannerTopo> {
+  BannerAd? _ad;
+  bool _ok = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_bannerAd == null) {
-      _carregarBanner();
-    }
+    if (_ad == null) _load();
   }
 
-  Future<void> _carregarBanner() async {
+  Future<void> _load() async {
     try {
+      final w = MediaQuery.of(context).size.width.truncate();
+      final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(w);
+      if (size == null) return;
+      final banner = BannerAd(
+        adUnitId: 'ca-app-pub-3940256099942544/9214589741',
+        size: size,
+        request: const AdRequest(),
+        listener: BannerAdListener(
+          onAdLoaded: (a) {
+            if (mounted) setState(() { _ad = a as BannerAd; _ok = true; });
+          },
+          onAdFailedToLoad: (a, _) => a.dispose(),
+        ),
+      );
+      await banner.load();
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _ad?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ok || _ad == null) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      height: _ad!.size.height.toDouble() + 4,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.25)))),
+      child: SizedBox(width: _ad!.size.width.toDouble(), height: _ad!.size.height.toDouble(), child: AdWidget(ad: _ad!)),
+    );
+  }
+}
+
+class TelaPrincipal extends StatefulWidget {
+  final SharedPreferences prefs;
+  final bool escuro;
+  final VoidCallback onTema;
+  const TelaPrincipal({super.key, required this.prefs, required this.escuro, required this.onTema});
+  @override
+  State<TelaPrincipal> createState() => _TelaPrincipalState();
+}
+
+class _TelaPrincipalState extends State<TelaPrincipal> {
+  int _aba = 0;
+
+  double _num(String s) => double.tryParse(s.trim().replaceAll(',', '.')) ?? 0.0;
+
+  double get custoKm {
+    final p = widget.prefs.getDouble('preco_comb') ?? 6.10;
+    final c = widget.prefs.getDouble('consumo_km_l') ?? 10.5;
+    final m = widget.prefs.getDouble('manutencao_km') ?? 0.15;
+    return (c > 0 ? p / c : 0.0) + m;
+  }
+
+  void _addDia(double v, double km, double min) {
+    final hoje = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final salvo = widget.prefs.getString('dia_data') ?? hoje;
+    widget.prefs.setString('dia_data', hoje);
+    widget.prefs.setDouble('dia_bruto', (salvo == hoje ? (widget.prefs.getDouble('dia_bruto') ?? 0.0) : 0.0) + v);
+    widget.prefs.setDouble('dia_km', (salvo == hoje ? (widget.prefs.getDouble('dia_km') ?? 0.0) : 0.0) + km);
+    widget.prefs.setDouble('dia_min', (salvo == hoje ? (widget.prefs.getDouble('dia_min') ?? 0.0) : 0.0) + min);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adicionado ao Fechamento de Hoje!'), backgroundColor: Color(0xFF059669)));
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nome = widget.prefs.getString('user_nome') ?? 'Motorista';
+    final veiculo = widget.prefs.getString('user_veiculo') ?? 'Carro';
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
