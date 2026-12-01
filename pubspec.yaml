@@ -1,0 +1,33 @@
+name: calc_km
+description: Calculadora de lucro por km e ganhos para motoristas e entregadores.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  google_mobile_ads: ^5.2.0
+  share_plus: ^10.1.2
+  url_launcher: ^6.3.1
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "imagem_44d6210d.jpg"
+  adaptive_icon_background: "#F8FAFC"
+  adaptive_icon_foreground: "imagem_44d6210d.jpg"
+
+flutter:
+  uses-material-design: true
+  
