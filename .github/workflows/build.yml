@@ -1,83 +1,43 @@
-    name: Build Calc Km Android
-
-on:
-  push:
-    branches: [ main, principal ]
-  workflow_dispatch:
-
+name: Build Calc Km
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
-
-      - name: Prepare Android 16 structure
-        run: |
-          mkdir -p _backup
-          cp -r lib pubspec.yaml _backup/
-          cp *.jpg _backup/ 2>/dev/null || true
-          cp *.png _backup/ 2>/dev/null || true
-
+          channel: stable
+      - run: |
+          mkdir -p _b && cp -r lib pubspec.yaml _b/ && cp *.jpg *.png _b/ 2>/dev/null || true
           flutter create . --org br.com.calckm --project-name calc_km --platforms android
-          rm -rf lib pubspec.yaml
-          cp -r _backup/* .
-          rm -rf _backup
-
-          IMG_FILE=$(ls *.jpg *.png 2>/dev/null | head -n 1)
-          if [ -n "$IMG_FILE" ]; then
-            sed -i "s/imagem_44d6210d.jpg/$IMG_FILE/g" pubspec.yaml
-          fi
-
+          rm -rf lib pubspec.yaml && cp -r _b/* . && rm -rf _b
+          IMG=$(ls *.jpg *.png 2>/dev/null | head -n 1)
+          [ -n "$IMG" ] && sed -i "s/imagem_44d6210d.jpg/$IMG/g" pubspec.yaml
           sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/android:label="calc_km"/android:label="Calc Km"/g' android/app/src/main/AndroidManifest.xml
-
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
           sed -i '/<\/application>/i \        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>' android/app/src/main/AndroidManifest.xml
-
-      - name: Install packages and icon
-        run: |
+      - run: |
           flutter pub get
           dart run flutter_launcher_icons
-
-      - name: Setup signing key
-        run: |
+      - run: |
           if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass calckm2026 -keypass calckm2026 -dname "CN=Calc Km, OU=Mobile, O=CalcKm, L=TerraNova, S=PE, C=BR"
-            echo "=== KEYSTORE_BASE64 ==="
-            base64 -w 0 android/app/upload-keystore.jks
-            echo ""
+            echo "=== KEYSTORE_BASE64 ===" && base64 -w 0 android/app/upload-keystore.jks && echo ""
           else
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
           fi
-
-          cat << 'EOF' > android/key.properties
-          storePassword=calckm2026
-          keyPassword=calckm2026
-          keyAlias=upload
-          storeFile=upload-keystore.jks
-          EOF
-
-      - name: Build APK and AAB
-        run: |
+          printf "storePassword=calckm2026\nkeyPassword=calckm2026\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n" > android/key.properties
+      - run: |
           flutter build apk --release
           flutter build appbundle --release
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: CalcKm-Arquivos-Prontos
           path: |
