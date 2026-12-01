@@ -1,4 +1,4 @@
-name: Compilar Calc Km Android
+          name: Compilar Calc Km Android
 
 on:
   push:
@@ -43,8 +43,6 @@ jobs:
 
           sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
-          sed -i 's/compileSdkVersion .*/compileSdkVersion 36/g' android/app/build.gradle || true
-          sed -i 's/targetSdkVersion .*/targetSdkVersion 36/g' android/app/build.gradle || true
           sed -i 's/android:label="calc_km"/android:label="Calc Km"/g' android/app/src/main/AndroidManifest.xml
 
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
@@ -73,6 +71,28 @@ jobs:
           keyAlias=upload
           storeFile=upload-keystore.jks
           EOF
+
+          python3 -c '
+          p = "android/app/build.gradle.kts"
+          with open(p, "r") as f:
+              txt = f.read()
+          header = "import java.util.Properties\nimport java.io.FileInputStream\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file(\"key.properties\")\nif (keystorePropertiesFile.exists()) { keystoreProperties.load(FileInputStream(keystorePropertiesFile)) }\n"
+          signing = """
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+              }
+          """
+          txt = header + txt
+          txt = txt.replace("buildTypes {", signing + "\n    buildTypes {")
+          txt = txt.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
+          with open(p, "w") as f:
+              f.write(txt)
+          '
 
       - name: Compilar APK de Teste e AAB da Play Store
         run: |
