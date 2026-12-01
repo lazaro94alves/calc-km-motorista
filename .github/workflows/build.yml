@@ -27,11 +27,19 @@ jobs:
       - name: Preparar estrutura Android 16 e Permissoes
         run: |
           mkdir -p _backup
-          cp -r lib pubspec.yaml imagem_44d6210d.jpg _backup/
+          cp -r lib pubspec.yaml _backup/
+          cp *.jpg _backup/ 2>/dev/null || true
+          cp *.png _backup/ 2>/dev/null || true
+
           flutter create . --org br.com.calckm --project-name calc_km --platforms android
           rm -rf lib pubspec.yaml
           cp -r _backup/* .
           rm -rf _backup
+
+          IMG_FILE=$(ls *.jpg *.png 2>/dev/null | head -n 1)
+          if [ -n "$IMG_FILE" ]; then
+            sed -i "s/imagem_44d6210d.jpg/$IMG_FILE/g" pubspec.yaml
+          fi
 
           sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
