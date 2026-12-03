@@ -14,16 +14,15 @@ jobs:
           channel: stable
       - run: |
           mkdir -p _b && cp -r lib pubspec.yaml _b/ && cp *.jpg *.png _b/ 2>/dev/null || true
-          flutter create . --org br.com.calckm --project-name calc_km --platforms android
+          flutter create . --org br.com.lazaroalves --project-name calc_km --platforms android
           rm -rf lib pubspec.yaml && cp -r _b/* . && rm -rf _b
           IMG=$(ls *.jpg *.png 2>/dev/null | head -n 1)
           [ -n "$IMG" ] && sed -i "s/imagem_44d6210d.jpg/$IMG/g" pubspec.yaml
           sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/android:label="calc_km"/android:label="Calc Km"/g' android/app/src/main/AndroidManifest.xml
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|</application>|    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>\n    </application>|' android/app/src/main/AndroidManifest.xml
-          printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    buildTypes {\n        getByName("release") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }\n    }\n}\n' >> android/app/build.gradle.kts
       - run: |
           flutter pub get
           dart run flutter_launcher_icons
@@ -35,6 +34,32 @@ jobs:
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
           fi
           printf "storePassword=calckm2026\nkeyPassword=calckm2026\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n" > android/key.properties
+          cat << 'EOF' >> android/app/build.gradle.kts
+
+          import java.util.Properties
+          val kp = Properties().apply { load(rootProject.file("key.properties").inputStream()) }
+          android {
+              lint {
+                  checkReleaseBuilds = false
+                  abortOnError = false
+              }
+              signingConfigs {
+                  create("release") {
+                      keyAlias = kp.getProperty("keyAlias")
+                      keyPassword = kp.getProperty("keyPassword")
+                      storeFile = file(kp.getProperty("storeFile"))
+                      storePassword = kp.getProperty("storePassword")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                      isMinifyEnabled = false
+                      isShrinkResources = false
+                  }
+              }
+          }
+          EOF
       - run: |
           flutter build apk --release
           flutter build appbundle --release
