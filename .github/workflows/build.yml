@@ -31,10 +31,8 @@ jobs:
           else
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
           fi
-          printf "storePassword=calckm2026\nkeyPassword=calckm2026\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n" > android/key.properties
           cat << 'EOF' >> android/app/build.gradle.kts
 
-          val kp = java.util.Properties().apply { load(rootProject.file("key.properties").inputStream()) }
           android {
               lint {
                   checkReleaseBuilds = false
@@ -42,10 +40,10 @@ jobs:
               }
               signingConfigs {
                   create("release") {
-                      keyAlias = kp.getProperty("keyAlias")
-                      keyPassword = kp.getProperty("keyPassword")
-                      storeFile = file(kp.getProperty("storeFile"))
-                      storePassword = kp.getProperty("storePassword")
+                      keyAlias = "upload"
+                      keyPassword = "calckm2026"
+                      storeFile = file("upload-keystore.jks")
+                      storePassword = "calckm2026"
                   }
               }
               buildTypes {
