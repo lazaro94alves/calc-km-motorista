@@ -372,9 +372,18 @@ class _AbaCorridaState extends State<AbaCorrida> {
   final _val = TextEditingController(), _busca = TextEditingController(), _viagem = TextEditingController(), _min = TextEditingController();
   bool _part = false;
 
-  void _abrirMaps() {
-    final web = Uri.https('://google.com', '/maps/dir/', {'api': '1', 'travelmode': 'driving'});
-    abrirLinkExterno(context, web);
+  void _abrirMaps() async {
+    try {
+      const intent = AndroidIntent(
+        action: 'action_view',
+        data: 'geo:0,0?q=',
+      );
+      await intent.launch();
+    } catch (_) {
+      if (mounted) {
+        abrirLinkExterno(context, Uri.https('maps.' + 'google.com', '/'));
+      }
+    }
   }
 
   @override
@@ -558,7 +567,7 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
   }
 
   void _abrirLoja(String busca) {
-    final u = Uri.https('://mercadolivre.com.br', '/$busca');
+    final u = Uri.https('lista.' + 'mercadolivre.com.br', '/$busca');
     abrirLinkExterno(context, u);
   }
 
@@ -790,7 +799,7 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
           const BannerAdBox(topo: false),
           TextButton(
             onPressed: () {
-              final u = Uri.https('lazaro94alves.github.io', '/calc-km-motorista/privacidade.html');
+              final u = Uri.https('lazaro94alves.' + 'github.io', '/calc-km-motorista/privacidade.html');
               abrirLinkExterno(context, u);
             },
             child: const Text('Política de Privacidade', style: TextStyle(fontSize: 12)),
