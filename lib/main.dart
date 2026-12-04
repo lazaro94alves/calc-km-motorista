@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:intl/intl.dart';
 
 void main() async {
@@ -29,6 +29,22 @@ void _iniciarAds() async {
       (_) => MobileAds.instance.initialize(),
     );
   } catch (_) {}
+}
+
+Future<void> abrirLinkExterno(BuildContext context, Uri uri) async {
+  try {
+    final intent = AndroidIntent(
+      action: 'action_view',
+      data: uri.toString(),
+    );
+    await intent.launch();
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir o link no aparelho.')),
+      );
+    }
+  }
 }
 
 class CalcKmApp extends StatefulWidget {
@@ -356,12 +372,9 @@ class _AbaCorridaState extends State<AbaCorrida> {
   final _val = TextEditingController(), _busca = TextEditingController(), _viagem = TextEditingController(), _min = TextEditingController();
   bool _part = false;
 
-  Future<void> _abrirMaps() async {
+  void _abrirMaps() {
     final web = Uri.https('://google.com', '/maps/dir/', {'api': '1', 'travelmode': 'driving'});
-    final ok = await launchUrl(web, mode: LaunchMode.externalApplication);
-    if (!ok) {
-      await launchUrl(web, mode: LaunchMode.platformDefault);
-    }
+    abrirLinkExterno(context, web);
   }
 
   @override
@@ -544,12 +557,9 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Salvo com sucesso!'), backgroundColor: Color(0xFF059669)));
   }
 
-  Future<void> _abrirLoja(String busca) async {
+  void _abrirLoja(String busca) {
     final u = Uri.https('://mercadolivre.com.br', '/$busca');
-    final ok = await launchUrl(u, mode: LaunchMode.externalApplication);
-    if (!ok) {
-      await launchUrl(u, mode: LaunchMode.platformDefault);
-    }
+    abrirLinkExterno(context, u);
   }
 
   @override
@@ -779,12 +789,9 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
           const SizedBox(height: 8),
           const BannerAdBox(topo: false),
           TextButton(
-            onPressed: () async {
+            onPressed: () {
               final u = Uri.https('lazaro94alves.github.io', '/calc-km-motorista/privacidade.html');
-              final ok = await launchUrl(u, mode: LaunchMode.externalApplication);
-              if (!ok) {
-                await launchUrl(u, mode: LaunchMode.platformDefault);
-              }
+              abrirLinkExterno(context, u);
             },
             child: const Text('Política de Privacidade', style: TextStyle(fontSize: 12)),
           ),
