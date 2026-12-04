@@ -219,7 +219,7 @@ class _BannerAdBoxState extends State<BannerAdBox> {
       final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(w);
       if (size == null) return;
       final banner = BannerAd(
-        adUnitId: 'ca-app-pub-3940256099942544/9214589741',
+        adUnitId: 'ca-app-pub-1196327630205654/4838010548',
         size: size,
         request: const AdRequest(),
         listener: BannerAdListener(
@@ -540,11 +540,14 @@ class AbaVeiculo extends StatefulWidget {
 
 class _AbaVeiculoState extends State<AbaVeiculo> {
   late TextEditingController _comb, _cons, _man, _fixo, _mKm, _mHora, _mDia;
-  final _pGas = TextEditingController(), _pEta = TextEditingController(), _cEta = TextEditingController();
+  final _pGas = TextEditingController(), _pEta = TextEditingController(), _pDie = TextEditingController();
+  final _cEta = TextEditingController(), _cDie = TextEditingController();
+  late String _tipoComb;
 
   @override
   void initState() {
     super.initState();
+    _tipoComb = widget.prefs.getString('tipo_comb') ?? 'Gasolina';
     _comb = TextEditingController(text: (widget.prefs.getDouble('preco_comb') ?? 6.10).toStringAsFixed(2));
     _cons = TextEditingController(text: (widget.prefs.getDouble('consumo_km_l') ?? 10.5).toStringAsFixed(1));
     _man = TextEditingController(text: (widget.prefs.getDouble('manutencao_km') ?? 0.15).toStringAsFixed(2));
@@ -554,7 +557,24 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
     _mDia = TextEditingController(text: (widget.prefs.getDouble('meta_diaria_livre') ?? 150.0).toStringAsFixed(2));
   }
 
+  void _mudarComb(String tipo) {
+    setState(() {
+      _tipoComb = tipo;
+      if (tipo == 'Gasolina') {
+        _comb.text = '6.10';
+        _cons.text = '10.5';
+      } else if (tipo == 'Etanol') {
+        _comb.text = '4.10';
+        _cons.text = '7.5';
+      } else {
+        _comb.text = '6.15';
+        _cons.text = '11.0';
+      }
+    });
+  }
+
   void _salvar() {
+    widget.prefs.setString('tipo_comb', _tipoComb);
     widget.prefs.setDouble('preco_comb', widget.numFn(_comb.text));
     widget.prefs.setDouble('consumo_km_l', widget.numFn(_cons.text));
     widget.prefs.setDouble('manutencao_km', widget.numFn(_man.text));
@@ -573,11 +593,21 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
 
   @override
   Widget build(BuildContext context) {
-    final pg = widget.numFn(_pGas.text), pe = widget.numFn(_pEta.text), cg = widget.numFn(_cons.text);
+    final pg = widget.numFn(_pGas.text), pe = widget.numFn(_pEta.text), pd = widget.numFn(_pDie.text);
+    final cg = widget.numFn(_cons.text) > 0 ? widget.numFn(_cons.text) : 10.5;
     final ce = widget.numFn(_cEta.text) > 0 ? widget.numFn(_cEta.text) : cg * 0.70;
+    final cd = widget.numFn(_cDie.text) > 0 ? widget.numFn(_cDie.text) : 11.0;
+
+    final opcoes = <MapEntry<String, double>>[];
+    if (pg > 0 && cg > 0) opcoes.add(MapEntry('GASOLINA', pg / cg));
+    if (pe > 0 && ce > 0) opcoes.add(MapEntry('ETANOL', pe / ce));
+    if (pd > 0 && cd > 0) opcoes.add(MapEntry('DIESEL', pd / cd));
+
     String res = '';
-    if (pg > 0 && pe > 0 && cg > 0 && ce > 0) {
-      res = (pe / ce) < (pg / cg) ? 'Compensa ETANOL' : 'Compensa GASOLINA';
+    if (opcoes.length >= 2) {
+      opcoes.sort((a, b) => a.value.compareTo(b.value));
+      final melhor = opcoes.first;
+      res = 'Mais barato: ${melhor.key} (R\$ ${melhor.value.toStringAsFixed(2)}/km)';
     }
 
     return SingleChildScrollView(
@@ -591,8 +621,24 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
               child: Column(
                 children: [
                   const Text('Custos e Metas', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: ['Gasolina', 'Etanol', 'Diesel'].map((t) {
+                      final sel = _tipoComb == t;
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: ChoiceChip(
+                            label: Center(child: Text(t, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                            selected: sel,
+                            onSelected: (_) => _mudarComb(t),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
                   const SizedBox(height: 10),
-                  Row(children: [Expanded(child: _f(_comb, 'Combustível R\$/L')), const SizedBox(width: 8), Expanded(child: _f(_cons, 'Consumo km/L'))]),
+                  Row(children: [Expanded(child: _f(_comb, '$_tipoComb R\$/L')), const SizedBox(width: 8), Expanded(child: _f(_cons, 'Consumo km/L'))]),
                   const SizedBox(height: 8),
                   Row(children: [Expanded(child: _f(_man, 'Manutenção R\$/km')), const SizedBox(width: 8), Expanded(child: _f(_fixo, 'Aluguel/Fixo R\$/dia'))]),
                   const SizedBox(height: 8),
@@ -615,13 +661,15 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
           const SizedBox(height: 10),
           Card(
             child: ExpansionTile(
-              title: const Text('Comparar Gasolina x Etanol'),
+              title: const Text('Comparar Gasolina x Etanol x Diesel'),
               children: [
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
                       Row(children: [Expanded(child: _f(_pGas, 'Preço Gasolina')), const SizedBox(width: 8), Expanded(child: _f(_pEta, 'Preço Etanol'))]),
+                      const SizedBox(height: 8),
+                      Row(children: [Expanded(child: _f(_pDie, 'Preço Diesel')), const SizedBox(width: 8), Expanded(child: _f(_cDie, 'Consumo Diesel km/L'))]),
                       const SizedBox(height: 8),
                       _f(_cEta, 'Consumo Etanol km/L (opcional)'),
                       if (res.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(res, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF059669)))),
