@@ -36,8 +36,7 @@ jobs:
           printf "storePassword=calckm2026\nkeyPassword=calckm2026\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n" > android/key.properties
           cat << 'EOF' >> android/app/build.gradle.kts
 
-          import java.util.Properties
-          val kp = Properties().apply { load(rootProject.file("key.properties").inputStream()) }
+          val kp = java.util.Properties().apply { load(rootProject.file("key.properties").inputStream()) }
           android {
               lint {
                   checkReleaseBuilds = false
