@@ -118,11 +118,6 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
     }
     widget.prefs.setString('user_nome', _nome.text.trim());
     widget.prefs.setString('user_veiculo', _veiculo);
-    if (_veiculo == 'Moto') {
-      widget.prefs.setDouble('consumo_km_l', 35.0);
-      widget.prefs.setDouble('manutencao_km', 0.08);
-      widget.prefs.setDouble('meta_km', 1.30);
-    }
     widget.onOk();
   }
 
@@ -278,9 +273,9 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   double _num(String s) => double.tryParse(s.trim().replaceAll(',', '.')) ?? 0.0;
 
   double get custoKm {
-    final p = widget.prefs.getDouble('preco_comb') ?? 6.10;
-    final c = widget.prefs.getDouble('consumo_km_l') ?? 10.5;
-    final m = widget.prefs.getDouble('manutencao_km') ?? 0.15;
+    final p = widget.prefs.getDouble('preco_comb') ?? 0.0;
+    final c = widget.prefs.getDouble('consumo_km_l') ?? 0.0;
+    final m = widget.prefs.getDouble('manutencao_km') ?? 0.0;
     return (c > 0 ? p / c : 0.0) + m;
   }
 
@@ -330,8 +325,8 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                 children: [
                   AbaCorrida(
                     custoKm: custoKm,
-                    metaKm: widget.prefs.getDouble('meta_km') ?? 1.80,
-                    metaHora: widget.prefs.getDouble('meta_hora') ?? 35.0,
+                    metaKm: widget.prefs.getDouble('meta_km') ?? 0.0,
+                    metaHora: widget.prefs.getDouble('meta_hora') ?? 0.0,
                     numFn: _num,
                     onAdd: _addDia,
                   ),
@@ -340,7 +335,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                     prefs: widget.prefs,
                     custoKm: custoKm,
                     fixoDia: widget.prefs.getDouble('custo_fixo_dia') ?? 0.0,
-                    metaDia: widget.prefs.getDouble('meta_diaria_livre') ?? 150.0,
+                    metaDia: widget.prefs.getDouble('meta_diaria_livre') ?? 0.0,
                     numFn: _num,
                     onReset: widget.onReset,
                   ),
@@ -547,32 +542,27 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
   final _cEta = TextEditingController(), _cDie = TextEditingController();
   late String _tipoComb;
 
+  String _txt(String k, int dec) {
+    final v = widget.prefs.getDouble(k);
+    return (v != null && v > 0) ? v.toStringAsFixed(dec) : '';
+  }
+
   @override
   void initState() {
     super.initState();
     _tipoComb = widget.prefs.getString('tipo_comb') ?? 'Gasolina';
-    _comb = TextEditingController(text: (widget.prefs.getDouble('preco_comb') ?? 6.10).toStringAsFixed(2));
-    _cons = TextEditingController(text: (widget.prefs.getDouble('consumo_km_l') ?? 10.5).toStringAsFixed(1));
-    _man = TextEditingController(text: (widget.prefs.getDouble('manutencao_km') ?? 0.15).toStringAsFixed(2));
-    _fixo = TextEditingController(text: (widget.prefs.getDouble('custo_fixo_dia') ?? 0.0).toStringAsFixed(2));
-    _mKm = TextEditingController(text: (widget.prefs.getDouble('meta_km') ?? 1.80).toStringAsFixed(2));
-    _mHora = TextEditingController(text: (widget.prefs.getDouble('meta_hora') ?? 35.0).toStringAsFixed(2));
-    _mDia = TextEditingController(text: (widget.prefs.getDouble('meta_diaria_livre') ?? 150.0).toStringAsFixed(2));
+    _comb = TextEditingController(text: _txt('preco_comb', 2));
+    _cons = TextEditingController(text: _txt('consumo_km_l', 1));
+    _man = TextEditingController(text: _txt('manutencao_km', 2));
+    _fixo = TextEditingController(text: _txt('custo_fixo_dia', 2));
+    _mKm = TextEditingController(text: _txt('meta_km', 2));
+    _mHora = TextEditingController(text: _txt('meta_hora', 2));
+    _mDia = TextEditingController(text: _txt('meta_diaria_livre', 2));
   }
 
   void _mudarComb(String tipo) {
     setState(() {
       _tipoComb = tipo;
-      if (tipo == 'Gasolina') {
-        _comb.text = '6.10';
-        _cons.text = '10.5';
-      } else if (tipo == 'Etanol') {
-        _comb.text = '4.10';
-        _cons.text = '7.5';
-      } else {
-        _comb.text = '6.15';
-        _cons.text = '11.0';
-      }
     });
   }
 
@@ -597,9 +587,9 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
   @override
   Widget build(BuildContext context) {
     final pg = widget.numFn(_pGas.text), pe = widget.numFn(_pEta.text), pd = widget.numFn(_pDie.text);
-    final cg = widget.numFn(_cons.text) > 0 ? widget.numFn(_cons.text) : 10.5;
-    final ce = widget.numFn(_cEta.text) > 0 ? widget.numFn(_cEta.text) : cg * 0.70;
-    final cd = widget.numFn(_cDie.text) > 0 ? widget.numFn(_cDie.text) : 11.0;
+    final cg = widget.numFn(_cons.text);
+    final ce = widget.numFn(_cEta.text) > 0 ? widget.numFn(_cEta.text) : (cg > 0 ? cg * 0.70 : 0.0);
+    final cd = widget.numFn(_cDie.text);
 
     final opcoes = <MapEntry<String, double>>[];
     if (pg > 0 && cg > 0) opcoes.add(MapEntry('GASOLINA', pg / cg));
@@ -872,7 +862,11 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
                   subtitle: Text('Bruto: R\$ ${(e['b'] as num).toStringAsFixed(2)} • ${e['k']} km'),
                 ),
               )),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          const BannerAdBox(topo: false),
+          const SizedBox(height: 28),
+          const Divider(),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -887,8 +881,7 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
               label: const Text('ZERAR DADOS E HISTÓRICO', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ),
-          const SizedBox(height: 8),
-          const BannerAdBox(topo: false),
+          const SizedBox(height: 12),
           TextButton(
             onPressed: () {
               final u = Uri.https('lazaro94alves.' + 'github.io', '/calc-km-motorista/privacidade.html');
