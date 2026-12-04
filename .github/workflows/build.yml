@@ -20,7 +20,7 @@ jobs:
           sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/android:label="calc_km"/android:label="Calc Km"/g' android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<queries><intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/></intent><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent></queries>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i 's|</application>|    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>\n    </application>|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|</application>|    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-1196327630205654~9160398936"/>\n    </application>|' android/app/src/main/AndroidManifest.xml
       - run: |
           flutter pub get
           dart run flutter_launcher_icons
