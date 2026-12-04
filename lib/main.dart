@@ -65,7 +65,7 @@ class HoraMinFormatter extends TextInputFormatter {
     final m1 = digits.length > 2 ? digits[2] : '_';
     final m2 = digits.length > 3 ? digits[3] : '_';
     final formatted = '$h1$h2 : $m1$m2';
-    final posMap = List<int>.of([0,1,2,6,7]);
+    final posMap = List<int>.of([0, 1, 2, 6, 7]);
     return TextEditingValue(
       text: formatted,
       selection: TextSelection.collapsed(offset: posMap[digits.length]),
@@ -985,6 +985,12 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
             'Aviso: Os valores são estimativas baseadas nos dados digitados pelo motorista.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: Colors.grey),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Criado por Lázaro Alves',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
           ),
         ],
       ),
