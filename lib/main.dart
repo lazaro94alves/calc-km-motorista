@@ -89,6 +89,7 @@ class _CalcKmAppState extends State<CalcKmApp> {
                 setState(() => _escuro = !_escuro);
                 widget.prefs.setBool('modo_escuro', _escuro);
               },
+              onReset: () => setState(() => _ok = false),
             )
           : TelaBoasVindas(
               prefs: widget.prefs,
@@ -265,7 +266,8 @@ class TelaPrincipal extends StatefulWidget {
   final SharedPreferences prefs;
   final bool escuro;
   final VoidCallback onTema;
-  const TelaPrincipal({super.key, required this.prefs, required this.escuro, required this.onTema});
+  final VoidCallback onReset;
+  const TelaPrincipal({super.key, required this.prefs, required this.escuro, required this.onTema, required this.onReset});
   @override
   State<TelaPrincipal> createState() => _TelaPrincipalState();
 }
@@ -340,6 +342,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                     fixoDia: widget.prefs.getDouble('custo_fixo_dia') ?? 0.0,
                     metaDia: widget.prefs.getDouble('meta_diaria_livre') ?? 150.0,
                     numFn: _num,
+                    onReset: widget.onReset,
                   ),
                 ],
               ),
@@ -728,7 +731,8 @@ class AbaFecharDia extends StatefulWidget {
   final SharedPreferences prefs;
   final double custoKm, fixoDia, metaDia;
   final double Function(String) numFn;
-  const AbaFecharDia({super.key, required this.prefs, required this.custoKm, required this.fixoDia, required this.metaDia, required this.numFn});
+  final VoidCallback onReset;
+  const AbaFecharDia({super.key, required this.prefs, required this.custoKm, required this.fixoDia, required this.metaDia, required this.numFn, required this.onReset});
   @override
   State<AbaFecharDia> createState() => _AbaFecharDiaState();
 }
@@ -772,6 +776,31 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
     _horas.clear();
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dia salvo no histórico!'), backgroundColor: Color(0xFF059669)));
+  }
+
+  Future<void> _confirmarReset() async {
+    final sim = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Zerar aplicativo?'),
+        content: const Text('Isso vai apagar todo o histórico, ganhos de hoje e configurações salvas, voltando à tela inicial.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Zerar tudo'),
+          ),
+        ],
+      ),
+    );
+    if (sim == true) {
+      await widget.prefs.clear();
+      _bruto.clear();
+      _km.clear();
+      _horas.clear();
+      widget.onReset();
+    }
   }
 
   @override
@@ -843,6 +872,21 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
                   subtitle: Text('Bruto: R\$ ${(e['b'] as num).toStringAsFixed(2)} • ${e['k']} km'),
                 ),
               )),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: _confirmarReset,
+              icon: const Icon(Icons.delete_forever),
+              label: const Text('ZERAR DADOS E HISTÓRICO', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
           const SizedBox(height: 8),
           const BannerAdBox(topo: false),
           TextButton(
