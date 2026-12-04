@@ -13,6 +13,7 @@ dependencies:
   google_mobile_ads: ^7.0.0
   share_plus: any
   url_launcher: any
+  android_intent_plus: any
   intl: any
 
 dev_dependencies:
