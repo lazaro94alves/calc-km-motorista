@@ -13,11 +13,15 @@ jobs:
         with:
           channel: stable
       - run: |
-          mkdir -p _b && cp -r lib pubspec.yaml _b/ && cp *.jpg *.png _b/ 2>/dev/null || true
+          mkdir -p _b && cp -r lib pubspec.yaml _b/ && cp *.jpg *.png *.webp *.jpeg _b/ 2>/dev/null || true
           flutter create . --org br.com.lazaroalves --project-name calc_km --platforms android
           rm -rf lib pubspec.yaml && cp -r _b/* . && rm -rf _b
-          IMG=$(ls *.jpg *.png 2>/dev/null | head -n 1)
-          [ -n "$IMG" ] && sed -i "s/imagem_44d6210d.jpg/$IMG/g" pubspec.yaml
+          IMG=$(ls *.jpg *.png *.webp *.jpeg 2>/dev/null | head -n 1)
+          if [ -n "$IMG" ]; then
+            convert "$IMG" icon.png
+            sed -i 's/20261201_065358.jpg/icon.png/g' pubspec.yaml
+            sed -i 's/imagem_44d6210d.jpg/icon.png/g' pubspec.yaml
+          fi
           sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
           sed -i 's/android:label="calc_km"/android:label="Calc Km"/g' android/app/src/main/AndroidManifest.xml
