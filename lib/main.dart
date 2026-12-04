@@ -358,7 +358,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
 
   Future<void> _abrirMaps() async {
     final u = Uri.https('://google.com', '/maps/dir/', {'api': '1', 'travelmode': 'driving'});
-    if (await canLaunchUrl(u)) await launchUrl(u, mode: LaunchMode.externalApplication);
+    await launchUrl(u, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -543,7 +543,7 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
 
   Future<void> _abrirLoja(String busca) async {
     final u = Uri.https('://mercadolivre.com.br', '/$busca');
-    if (await canLaunchUrl(u)) await launchUrl(u, mode: LaunchMode.externalApplication);
+    await launchUrl(u, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -775,7 +775,7 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
           TextButton(
             onPressed: () async {
               final u = Uri.https('lazaro94alves.github.io', '/calc-km-motorista/privacidade.html');
-              if (await canLaunchUrl(u)) await launchUrl(u, mode: LaunchMode.externalApplication);
+              await launchUrl(u, mode: LaunchMode.externalApplication);
             },
             child: const Text('Política de Privacidade', style: TextStyle(fontSize: 12)),
           ),
