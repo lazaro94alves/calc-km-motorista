@@ -1,66 +1,111 @@
-name: Build Calc Km
-on: [push, workflow_dispatch]
+name: Build Assinado Play Store
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-      - run: |
-          mkdir -p _b && cp -r lib pubspec.yaml _b/ && cp *.jpg *.png _b/ 2>/dev/null || true
-          flutter create . --org br.com.lazaroalves --project-name calc_km --platforms android
-          rm -rf lib pubspec.yaml && cp -r _b/* . && rm -rf _b
-          sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle.kts || true
-          sed -i 's/targetSdk = .*/targetSdk = 36/g' android/app/build.gradle.kts || true
-          sed -i 's/android:label="calc_km"/android:label="Calc Km"/g' android/app/src/main/AndroidManifest.xml
-          sed -i 's|<application|<queries><intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/></intent><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent></queries>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i 's|</application>|    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-1196327630205654~9160398936"/>\n    </application>|' android/app/src/main/AndroidManifest.xml
-      - run: |
-          flutter pub get
-          dart run flutter_launcher_icons
-      - run: |
-          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass calckm2026 -keypass calckm2026 -dname "CN=Calc Km, OU=Mobile, O=CalcKm, L=TerraNova, S=PE, C=BR"
-            echo "=== KEYSTORE_BASE64 ===" && base64 -w 0 android/app/upload-keystore.jks && echo ""
-          else
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
-          fi
-          cat << 'EOF' >> android/app/build.gradle.kts
+      - name: Baixar codigo
+        uses: actions/checkout@v4
 
-          android {
-              lint {
-                  checkReleaseBuilds = false
-                  abortOnError = false
-              }
-              signingConfigs {
-                  create("release") {
-                      keyAlias = "upload"
-                      keyPassword = "calckm2026"
-                      storeFile = file("upload-keystore.jks")
-                      storePassword = "calckm2026"
-                  }
-              }
-              buildTypes {
-                  getByName("release") {
-                      signingConfig = signingConfigs.getByName("release")
-                      isMinifyEnabled = false
-                      isShrinkResources = false
-                  }
-              }
-          }
-          EOF
-      - run: |
-          flutter build apk --release
-          flutter build appbundle --release
-      - uses: actions/upload-artifact@v4
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
         with:
-          name: CalcKm-Arquivos-Prontos
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Gerar Chave Oficial e Configurar Assinatura Release
+        run: |
+          keytool -genkey -v -keystore android/app/upload-keystore.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias upload -storepass calckm2026 -keypass calckm2026 \
+            -dname "CN=Lazaro Alves, OU=Mobile, O=CalcKm, L=Terra Nova, ST=PE, C=BR"
+
+          cat << 'EOF' > android/key.properties
+          storePassword=calckm2026
+          keyPassword=calckm2026
+          keyAlias=upload
+          storeFile=upload-keystore.jks
+          EOF
+
+          python3 - << 'PYEOF'
+          import glob, re
+
+          for path in glob.glob("android/app/build.gradle*"):
+              with open(path, "r") as f:
+                  content = f.read()
+
+              if path.endswith(".kts"):
+                  header = (
+                      'import java.util.Properties\n'
+                      'import java.io.FileInputStream\n'
+                      'val keystoreProperties = Properties()\n'
+                      'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+                      'if (keystorePropertiesFile.exists()) {\n'
+                      '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
+                      '}\n\n'
+                  )
+                  signing_block = (
+                      '    signingConfigs {\n'
+                      '        create("release") {\n'
+                      '            keyAlias = keystoreProperties.getProperty("keyAlias")\n'
+                      '            keyPassword = keystoreProperties.getProperty("keyPassword")\n'
+                      '            storeFile = file(keystoreProperties.getProperty("storeFile"))\n'
+                      '            storePassword = keystoreProperties.getProperty("storePassword")\n'
+                      '        }\n'
+                      '    }\n'
+                  )
+                  content = header + content
+                  content = re.sub(r'android\s*\{', 'android {\n' + signing_block, content, count=1)
+                  content = content.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")')
+              else:
+                  header = (
+                      'def keystoreProperties = new Properties()\n'
+                      'def keystorePropertiesFile = rootProject.file("key.properties")\n'
+                      'if (keystorePropertiesFile.exists()) {\n'
+                      '    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n'
+                      '}\n\n'
+                  )
+                  signing_block = (
+                      '    signingConfigs {\n'
+                      '        release {\n'
+                      '            keyAlias keystoreProperties["keyAlias"]\n'
+                      '            keyPassword keystoreProperties["keyPassword"]\n'
+                      '            storeFile file(keystoreProperties["storeFile"])\n'
+                      '            storePassword keystoreProperties["storePassword"]\n'
+                      '        }\n'
+                      '    }\n'
+                  )
+                  content = header + content
+                  content = re.sub(r'android\s*\{', 'android {\n' + signing_block, content, count=1)
+                  content = content.replace('signingConfigs.debug', 'signingConfigs.release')
+
+              with open(path, "w") as f:
+                  f.write(content)
+          PYEOF
+
+      - name: Instalar dependencias e compilar AAB assinado
+        run: |
+          flutter pub get
+          flutter build appbundle --release
+
+      - name: Preparar pacote final com AAB e Chave
+        run: |
+          mkdir -p pacote-playstore
+          cp build/app/outputs/bundle/release/app-release.aab pacote-playstore/app-release.aab
+          cp android/app/upload-keystore.jks pacote-playstore/upload-keystore.jks
+
+      - name: Disponibilizar AAB Assinado para Download
+        uses: actions/upload-artifact@v4
+        with:
+          name: CalcKm-PlayStore-Assinado
+          path: pacote-playstore/
