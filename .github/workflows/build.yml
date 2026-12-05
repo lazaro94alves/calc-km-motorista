@@ -25,7 +25,7 @@ jobs:
 
       - name: Criar estrutura Android e Configurar App
         run: |
-          flutter create . --platforms=android --org br.com.lazaroalves --project-name calc_km_motorista
+          flutter create . --platforms=android --org com.lazaro --project-name calckm
 
           python3 -c '
           path = "android/app/src/main/AndroidManifest.xml"
@@ -53,7 +53,7 @@ jobs:
 
           xml = xml.replace("<application", perms, 1)
           xml = xml.replace("</application>", admob, 1)
-          xml = xml.replace("android:label=\"calc_km_motorista\"", "android:label=\"Calc Km: Lucro Motorista\"")
+          xml = xml.replace("android:label=\"calckm\"", "android:label=\"Calc Km: Lucro Motorista\"")
 
           with open(path, "w") as f:
               f.write(xml)
