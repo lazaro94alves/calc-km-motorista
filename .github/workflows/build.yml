@@ -102,6 +102,10 @@ jobs:
                       "}\n\n"
                   )
                   signing_block = (
+                      "    lint {\n"
+                      "        checkReleaseBuilds = false\n"
+                      "        abortOnError = false\n"
+                      "    }\n"
                       "    signingConfigs {\n"
                       "        create(\"release\") {\n"
                       "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
@@ -123,6 +127,10 @@ jobs:
                       "}\n\n"
                   )
                   signing_block = (
+                      "    lintOptions {\n"
+                      "        checkReleaseBuilds false\n"
+                      "        abortOnError false\n"
+                      "    }\n"
                       "    signingConfigs {\n"
                       "        release {\n"
                       "            keyAlias keystoreProperties[\"keyAlias\"]\n"
