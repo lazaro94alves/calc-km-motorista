@@ -23,6 +23,74 @@ jobs:
         with:
           channel: 'stable'
 
+      - name: Criar estrutura Android e Configurar App
+        run: |
+          flutter create . --platforms=android --org br.com.lazaroalves --project-name calc_km_motorista
+
+          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://android.com">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="https" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="geo" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:label="Calc Km: Lucro Motorista"
+                  android:name="${applicationName}"
+                  android:icon="@mipmap/ic_launcher">
+
+                  <meta-data
+                      android:name="com.google.android.gms.ads.APPLICATION_ID"
+                      android:value="ca-app-pub-9381845697111085~1652198002"/>
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:taskAffinity=""
+                      android:theme="@style/LaunchTheme"
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <meta-data
+                        android:name="io.flutter.embedding.android.NormalTheme"
+                        android:resource="@style/NormalTheme"
+                        />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <meta-data
+                      android:name="flutterEmbedding"
+                      android:value="2" />
+              </application>
+          </manifest>
+          EOF
+
+      - name: Gerar Icone Oficial do App
+        run: |
+          if [ -f "20261201_065358.jpg" ]; then
+            flutter pub add --dev flutter_launcher_icons
+            cat << 'EOF' > flutter_launcher_icons.yaml
+          flutter_launcher_icons:
+            android: "launcher_icon"
+            ios: false
+            image_path: "20261201_065358.jpg"
+            min_sdk_android: 21
+          EOF
+            dart run flutter_launcher_icons
+          fi
+
       - name: Gerar Chave Oficial e Configurar Assinatura Release
         run: |
           keytool -genkey -v -keystore android/app/upload-keystore.jks \
