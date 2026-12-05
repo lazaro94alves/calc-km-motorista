@@ -27,8 +27,8 @@ jobs:
         run: |
           flutter create . --platforms=android --org br.com.lazaroalves --project-name calc_km_motorista
 
-          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
-          <manifest xmlns:android="http://android.com">
+          python3 -c '
+          manifest = """<manifest xmlns:android="http://android.com">
               <uses-permission android:name="android.permission.INTERNET"/>
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
@@ -75,19 +75,25 @@ jobs:
                       android:value="2" />
               </application>
           </manifest>
-          EOF
+          """
+          with open("android/app/src/main/AndroidManifest.xml", "w") as f:
+              f.write(manifest)
+          '
 
       - name: Gerar Icone Oficial do App
         run: |
           if [ -f "20261201_065358.jpg" ]; then
             flutter pub add --dev flutter_launcher_icons
-            cat << 'EOF' > flutter_launcher_icons.yaml
-          flutter_launcher_icons:
+            python3 -c '
+          cfg = """flutter_launcher_icons:
             android: "launcher_icon"
             ios: false
             image_path: "20261201_065358.jpg"
             min_sdk_android: 21
-          EOF
+          """
+          with open("flutter_launcher_icons.yaml", "w") as f:
+              f.write(cfg)
+          '
             dart run flutter_launcher_icons
           fi
 
@@ -98,14 +104,13 @@ jobs:
             -alias upload -storepass calckm2026 -keypass calckm2026 \
             -dname "CN=Lazaro Alves, OU=Mobile, O=CalcKm, L=Terra Nova, ST=PE, C=BR"
 
-          cat << 'EOF' > android/key.properties
-          storePassword=calckm2026
-          keyPassword=calckm2026
-          keyAlias=upload
-          storeFile=upload-keystore.jks
-          EOF
+          python3 -c '
+          props = "storePassword=calckm2026\nkeyPassword=calckm2026\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n"
+          with open("android/key.properties", "w") as f:
+              f.write(props)
+          '
 
-          python3 - << 'PYEOF'
+          python3 -c '
           import glob, re
 
           for path in glob.glob("android/app/build.gradle*"):
@@ -114,52 +119,52 @@ jobs:
 
               if path.endswith(".kts"):
                   header = (
-                      'import java.util.Properties\n'
-                      'import java.io.FileInputStream\n'
-                      'val keystoreProperties = Properties()\n'
-                      'val keystorePropertiesFile = rootProject.file("key.properties")\n'
-                      'if (keystorePropertiesFile.exists()) {\n'
-                      '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
-                      '}\n\n'
+                      "import java.util.Properties\n"
+                      "import java.io.FileInputStream\n"
+                      "val keystoreProperties = Properties()\n"
+                      "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
                   )
                   signing_block = (
-                      '    signingConfigs {\n'
-                      '        create("release") {\n'
-                      '            keyAlias = keystoreProperties.getProperty("keyAlias")\n'
-                      '            keyPassword = keystoreProperties.getProperty("keyPassword")\n'
-                      '            storeFile = file(keystoreProperties.getProperty("storeFile"))\n'
-                      '            storePassword = keystoreProperties.getProperty("storePassword")\n'
-                      '        }\n'
-                      '    }\n'
+                      "    signingConfigs {\n"
+                      "        create(\"release\") {\n"
+                      "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
+                      "            keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
+                      "            storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
+                      "            storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
+                      "        }\n"
+                      "    }\n"
                   )
                   content = header + content
-                  content = re.sub(r'android\s*\{', 'android {\n' + signing_block, content, count=1)
-                  content = content.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")')
+                  content = re.sub(r"android\s*\{", "android {\n" + signing_block, content, count=1)
+                  content = content.replace("signingConfigs.getByName(\"debug\")", "signingConfigs.getByName(\"release\")")
               else:
                   header = (
-                      'def keystoreProperties = new Properties()\n'
-                      'def keystorePropertiesFile = rootProject.file("key.properties")\n'
-                      'if (keystorePropertiesFile.exists()) {\n'
-                      '    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n'
-                      '}\n\n'
+                      "def keystoreProperties = new Properties()\n"
+                      "def keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
                   )
                   signing_block = (
-                      '    signingConfigs {\n'
-                      '        release {\n'
-                      '            keyAlias keystoreProperties["keyAlias"]\n'
-                      '            keyPassword keystoreProperties["keyPassword"]\n'
-                      '            storeFile file(keystoreProperties["storeFile"])\n'
-                      '            storePassword keystoreProperties["storePassword"]\n'
-                      '        }\n'
-                      '    }\n'
+                      "    signingConfigs {\n"
+                      "        release {\n"
+                      "            keyAlias keystoreProperties[\"keyAlias\"]\n"
+                      "            keyPassword keystoreProperties[\"keyPassword\"]\n"
+                      "            storeFile file(keystoreProperties[\"storeFile\"])\n"
+                      "            storePassword keystoreProperties[\"storePassword\"]\n"
+                      "        }\n"
+                      "    }\n"
                   )
                   content = header + content
-                  content = re.sub(r'android\s*\{', 'android {\n' + signing_block, content, count=1)
-                  content = content.replace('signingConfigs.debug', 'signingConfigs.release')
+                  content = re.sub(r"android\s*\{", "android {\n" + signing_block, content, count=1)
+                  content = content.replace("signingConfigs.debug", "signingConfigs.release")
 
               with open(path, "w") as f:
                   f.write(content)
-          PYEOF
+          '
 
       - name: Instalar dependencias e compilar AAB assinado
         run: |
