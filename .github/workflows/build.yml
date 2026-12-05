@@ -28,10 +28,12 @@ jobs:
           flutter create . --platforms=android --org br.com.lazaroalves --project-name calc_km_motorista
 
           python3 -c '
-          manifest = """<manifest xmlns:android="http://android.com">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r") as f:
+              xml = f.read()
 
+          perms = """    <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <queries>
                   <intent>
                       <action android:name="android.intent.action.VIEW" />
@@ -42,42 +44,19 @@ jobs:
                       <data android:scheme="geo" />
                   </intent>
               </queries>
+              <application"""
 
-              <application
-                  android:label="Calc Km: Lucro Motorista"
-                  android:name="${applicationName}"
-                  android:icon="@mipmap/ic_launcher">
-
-                  <meta-data
+          admob = """        <meta-data
                       android:name="com.google.android.gms.ads.APPLICATION_ID"
                       android:value="ca-app-pub-9381845697111085~1652198002"/>
+              </application>"""
 
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:launchMode="singleTop"
-                      android:taskAffinity=""
-                      android:theme="@style/LaunchTheme"
-                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-                      android:hardwareAccelerated="true"
-                      android:windowSoftInputMode="adjustResize">
-                      <meta-data
-                        android:name="io.flutter.embedding.android.NormalTheme"
-                        android:resource="@style/NormalTheme"
-                        />
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-                  <meta-data
-                      android:name="flutterEmbedding"
-                      android:value="2" />
-              </application>
-          </manifest>
-          """
-          with open("android/app/src/main/AndroidManifest.xml", "w") as f:
-              f.write(manifest)
+          xml = xml.replace("<application", perms, 1)
+          xml = xml.replace("</application>", admob, 1)
+          xml = xml.replace("android:label=\"calc_km_motorista\"", "android:label=\"Calc Km: Lucro Motorista\"")
+
+          with open(path, "w") as f:
+              f.write(xml)
           '
 
       - name: Gerar Icone Oficial do App
@@ -85,12 +64,7 @@ jobs:
           if [ -f "20261201_065358.jpg" ]; then
             flutter pub add --dev flutter_launcher_icons
             python3 -c '
-          cfg = """flutter_launcher_icons:
-            android: "launcher_icon"
-            ios: false
-            image_path: "20261201_065358.jpg"
-            min_sdk_android: 21
-          """
+          cfg = "flutter_launcher_icons:\n  android: \"launcher_icon\"\n  ios: false\n  image_path: \"20261201_065358.jpg\"\n  min_sdk_android: 21\n"
           with open("flutter_launcher_icons.yaml", "w") as f:
               f.write(cfg)
           '
