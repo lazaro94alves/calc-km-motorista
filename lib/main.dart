@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -255,7 +256,8 @@ class _BannerAdBoxState extends State<BannerAdBox> {
       final w = MediaQuery.of(context).size.width.truncate();
       final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(w);
       if (size == null) return;
-      final banner = BannerAd(
+      late final BannerAd banner;
+      banner = BannerAd(
         adUnitId: 'ca-app-pub-1196327630205054/4838010548',
         size: size,
         request: const AdRequest(),
