@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,7 +63,7 @@ class HoraMinFormatter extends TextInputFormatter {
     final h2 = digits.length > 1 ? digits[1] : '_';
     final m1 = digits.length > 2 ? digits[2] : '_';
     final m2 = digits.length > 3 ? digits[3] : '_';
-    final formatted = '$h1${h2}h $m1${m2}min';
+    final formatted = '$h1${h2}h : $m1${m2}m';
     final posMap = <int>[0, 1, 2, 6, 7];
     return TextEditingValue(
       text: formatted,
@@ -89,6 +88,7 @@ String formatMinutosParaHHMM(double minTotal) {
   final m = (total % 60).toString().padLeft(2, '0');
   return '$h$m';
 }
+
 class CalcKmApp extends StatefulWidget {
   final SharedPreferences prefs;
   const CalcKmApp({super.key, required this.prefs});
@@ -106,7 +106,6 @@ class _CalcKmAppState extends State<CalcKmApp> {
     _escuro = widget.prefs.getBool('modo_escuro') ?? false;
     _ok = (widget.prefs.getString('user_nome') ?? '').isNotEmpty;
   }
-
   @override
   Widget build(BuildContext context) {
     const verde = Color(0xFF059669);
@@ -257,12 +256,12 @@ class _BannerAdBoxState extends State<BannerAdBox> {
       final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(w);
       if (size == null) return;
       final banner = BannerAd(
-        adUnitId: 'ca-app-pub-1196327630205854/4838010548',
+        adUnitId: 'ca-app-pub-1196327630205054/4838010548',
         size: size,
         request: const AdRequest(),
         listener: BannerAdListener(
-          onAdLoaded: (a) {
-            if (mounted) setState(() { _ad = a as BannerAd; _ok = true; });
+          onAdLoaded: (_) {
+            if (mounted) setState(() { _ad = banner; _ok = true; });
           },
           onAdFailedToLoad: (a, _) {
             a.dispose();
@@ -312,12 +311,12 @@ class TelaPrincipal extends StatefulWidget {
 class _TelaPrincipalState extends State<TelaPrincipal> {
   int _aba = 0;
 
-  double num(String s) => double.tryParse(s.trim().replaceAll(',', '.')) ?? 0.0;
+  double _num(String s) => double.tryParse(s.trim().replaceAll(',', '.')) ?? 0.0;
 
-  double get custoKm {
+  double get _custoKm {
     final p = widget.prefs.getDouble('preco_comb') ?? 0.0;
     final c = widget.prefs.getDouble('consumo_km_l') ?? 0.0;
-    return c > 0 ? p / c : 0.0;
+    return (c > 0 ? p / c : 0.0);
   }
 
   void _addDia(double v, double km, double min) {
@@ -352,7 +351,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Calc Km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        Text('Olá, $nome • $veiculo (Gasto: R\$ ${custoKm.toStringAsFixed(2)}/km)', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text('Olá, $nome • $veiculo (Gasto: R\$ ${_custoKm.toStringAsFixed(2)}/km)', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                       ],
                     ),
                   ),
@@ -365,17 +364,17 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                 index: _aba,
                 children: [
                   AbaCorrida(
-                    custoKm: custoKm,
-                    numFn: num,
+                    custoKm: _custoKm,
+                    numFn: _num,
                     onAdd: _addDia,
                   ),
-                  AbaVeiculo(prefs: widget.prefs, numFn: num, onSave: () => setState(() {})),
+                  AbaVeiculo(prefs: widget.prefs, numFn: _num, onSave: () => setState(() {})),
                   AbaFecharDia(
                     prefs: widget.prefs,
-                    custoKm: custoKm,
+                    custoKm: _custoKm,
                     fixoDia: widget.prefs.getDouble('custo_fixo_dia') ?? 0.0,
                     metaDia: widget.prefs.getDouble('meta_diaria_livre') ?? 0.0,
-                    numFn: num,
+                    numFn: _num,
                     onReset: widget.onReset,
                   ),
                 ],
@@ -389,7 +388,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         onDestinationSelected: (i) => setState(() => _aba = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: 'Corrida'),
-          NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car), label: 'Meu Veículo'),
+          NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car), label: 'Veículo'),
           NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Fechar Dia'),
         ],
       ),
@@ -406,7 +405,7 @@ class AbaCorrida extends StatefulWidget {
 }
 
 class _AbaCorridaState extends State<AbaCorrida> {
-  final _val = TextEditingController(), _busca = TextEditingController(), _viagem = TextEditingController(), _tempo = TextEditingController();
+  final _val = TextEditingController(), _busca = TextEditingController(), _viagem = TextEditingController(), _tempo = TextEditingController(), _lucroPart = TextEditingController();
   bool _part = false;
 
   void _abrirMaps() async {
@@ -432,7 +431,8 @@ class _AbaCorridaState extends State<AbaCorrida> {
     final lucro = v - custo;
     final rKm = km > 0 ? v / km : 0.0;
     final rHora = m > 0 ? v / (m / 60.0) : 0.0;
-    final partida = km * (widget.custoKm > 0 ? widget.custoKm * 2.0 : 1.50);
+    final desejoPart = widget.numFn(_lucroPart.text);
+    final partida = custo + desejoPart;
     final tem = v > 0 && km > 0;
 
     Color cor = Colors.grey;
@@ -440,10 +440,10 @@ class _AbaCorridaState extends State<AbaCorrida> {
     if (tem) {
       if (lucro <= 0) {
         cor = const Color(0xFFDC2626);
-        msg = 'NÃO COMPENSA (Prejuízo)';
+        msg = 'NÃO COMPENSA (Prejuízo no gasto)';
       } else {
         cor = const Color(0xFF059669);
-        msg = 'CORRIDA COM LUCRO';
+        msg = 'CORRIDA LUCRATIVA (Acima do gasto)';
       }
     }
 
@@ -456,7 +456,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
             children: [
               Expanded(
                 child: ChoiceChip(
-                  label: const Center(child: Text('Corrida do Aplicativo', style: TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis))),
+                  label: const Center(child: Text('Corrida de Aplicativo', style: TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis))),
                   selected: !_part,
                   onSelected: (_) => setState(() => _part = false),
                 ),
@@ -479,6 +479,9 @@ class _AbaCorridaState extends State<AbaCorrida> {
                 children: [
                   if (!_part) ...[
                     _campo(_val, 'Quanto você vai ganhar na corrida (R\$)'),
+                    const SizedBox(height: 8),
+                  ] else ...[
+                    _campo(_lucroPart, 'Quanto quer lucrar livre na corrida (R\$)'),
                     const SizedBox(height: 8),
                   ],
                   Row(children: [
@@ -520,6 +523,8 @@ class _AbaCorridaState extends State<AbaCorrida> {
                     const SizedBox(height: 8),
                     Text('Somente Ida: R\$ ${partida.toStringAsFixed(2)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF059669))),
                     Text('Ida e Volta: R\$ ${(partida * 1.85).toStringAsFixed(2)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text('Gasto estimado de combustível: R\$ ${custo.toStringAsFixed(2)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
@@ -533,7 +538,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: cor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
-                      child: Center(child: Text(msg, style: TextStyle(color: cor, fontWeight: FontWeight.bold, fontSize: 14))),
+                      child: Center(child: Text(msg, style: TextStyle(color: cor, fontWeight: FontWeight.bold, fontSize: 13))),
                     ),
                     const SizedBox(height: 12),
                     const Text('Seu Lucro Livre Nesta Corrida', style: TextStyle(color: Colors.grey, fontSize: 12)),
@@ -564,7 +569,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
               ),
             ),
           TextButton.icon(
-            onPressed: () { _val.clear(); _busca.clear(); _viagem.clear(); _tempo.clear(); setState(() {}); },
+            onPressed: () { _val.clear(); _busca.clear(); _viagem.clear(); _tempo.clear(); _lucroPart.clear(); setState(() {}); },
             icon: const Icon(Icons.refresh),
             label: const Text('Apagar campos / Nova corrida'),
           ),
@@ -574,24 +579,24 @@ class _AbaCorridaState extends State<AbaCorrida> {
   }
 
   Widget _campo(TextEditingController c, String l) => TextField(
-    controller: c,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-  );
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+      );
 
   Widget _campoTempo(TextEditingController c, String l) => TextField(
-    controller: c,
-    keyboardType: TextInputType.number,
-    inputFormatters: [HoraMinFormatter()],
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(
-      labelText: l,
-      hintText: '__h __min',
-      isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-    ),
-  );
+        controller: c,
+        keyboardType: TextInputType.number,
+        inputFormatters: [HoraMinFormatter()],
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: l,
+          hintText: '__h : __m',
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
 }
 class AbaVeiculo extends StatefulWidget {
   final SharedPreferences prefs;
@@ -604,8 +609,8 @@ class AbaVeiculo extends StatefulWidget {
 
 class _AbaVeiculoState extends State<AbaVeiculo> {
   late TextEditingController _comb, _cons, _fixo, _mDia;
-  final _pGas = TextEditingController(), _pEta = TextEditingController(), _pDie = TextEditingController(), _pGnv = TextEditingController(), _pEle = TextEditingController();
-  final _cGas = TextEditingController(), _cEta = TextEditingController(), _cDie = TextEditingController(), _cGnv = TextEditingController(), _cEle = TextEditingController();
+  final _pGas = TextEditingController(), _pEta = TextEditingController(), _pDie = TextEditingController();
+  final _cEta = TextEditingController(), _cDie = TextEditingController();
   late String _tipoComb;
 
   String _txt(String k, int dec) {
@@ -629,6 +634,18 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
     });
   }
 
+  String get _labelPreco {
+    if (_tipoComb == 'GNV') return 'Preço do m³ GNV (R\$)';
+    if (_tipoComb == 'Elétrico') return 'Preço do kWh Elétrico (R\$)';
+    return 'Preço litro $_tipoComb (R\$)';
+  }
+
+  String get _labelConsumo {
+    if (_tipoComb == 'GNV') return 'Km que faz por m³';
+    if (_tipoComb == 'Elétrico') return 'Km que faz por kWh';
+    return 'Km que faz por litro';
+  }
+
   void _salvar() {
     widget.prefs.setString('tipo_comb', _tipoComb);
     widget.prefs.setDouble('preco_comb', widget.numFn(_comb.text));
@@ -644,33 +661,17 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
     abrirLinkExterno(context, u);
   }
 
-  String get _labelPreco {
-    if (_tipoComb == 'GNV') return 'Preço m³ GNV (R\$)';
-    if (_tipoComb == 'Elétrico') return 'Preço kWh Elétrico (R\$)';
-    return 'Preço litro $_tipoComb (R\$)';
-  }
-
-  String get _labelConsumo {
-    if (_tipoComb == 'GNV') return 'Km que faz por m³';
-    if (_tipoComb == 'Elétrico') return 'Km que faz por kWh';
-    return 'Km que faz por litro';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final pg = widget.numFn(_pGas.text), pe = widget.numFn(_pEta.text), pd = widget.numFn(_pDie.text), pgnv = widget.numFn(_pGnv.text), pele = widget.numFn(_pEle.text);
-    final cg = widget.numFn(_cGas.text);
+    final pg = widget.numFn(_pGas.text), pe = widget.numFn(_pEta.text), pd = widget.numFn(_pDie.text);
+    final cg = widget.numFn(_cons.text);
     final ce = widget.numFn(_cEta.text) > 0 ? widget.numFn(_cEta.text) : (cg > 0 ? cg * 0.70 : 0.0);
     final cd = widget.numFn(_cDie.text);
-    final cgnv = widget.numFn(_cGnv.text);
-    final cele = widget.numFn(_cEle.text);
 
     final opcoes = <MapEntry<String, double>>[];
     if (pg > 0 && cg > 0) opcoes.add(MapEntry('GASOLINA', pg / cg));
     if (pe > 0 && ce > 0) opcoes.add(MapEntry('ETANOL', pe / ce));
     if (pd > 0 && cd > 0) opcoes.add(MapEntry('DIESEL', pd / cd));
-    if (pgnv > 0 && cgnv > 0) opcoes.add(MapEntry('GNV', pgnv / cgnv));
-    if (pele > 0 && cele > 0) opcoes.add(MapEntry('ELÉTRICO', pele / cele));
 
     String res = '';
     if (opcoes.length >= 2) {
@@ -679,19 +680,6 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
       res = 'Compensa abastecer com ${melhor.key} (R\$ ${melhor.value.toStringAsFixed(2)}/km)';
     }
 
-    Widget _chipComb(String t) {
-      final sel = _tipoComb == t;
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: ChoiceChip(
-            label: Center(child: Text(t, style: const TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis))),
-            selected: sel,
-            onSelected: (_) => _mudarComb(t),
-          ),
-        ),
-      );
-    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -702,14 +690,20 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  const Text('Gastos do Veículo e Suas Metas', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('Gastos do Veículo e Sua Meta Diária', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  Row(
-                    children: ['Gasolina', 'Etanol', 'Diesel'].map(_chipComb).toList(),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: ['GNV', 'Elétrico'].map(_chipComb).toList(),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: ['Gasolina', 'Etanol', 'Diesel', 'GNV', 'Elétrico'].map((t) {
+                      final sel = _tipoComb == t;
+                      return ChoiceChip(
+                        label: Text(t, style: const TextStyle(fontSize: 12)),
+                        selected: sel,
+                        onSelected: (_) => _mudarComb(t),
+                      );
+                    }).toList(),
                   ),
                   const SizedBox(height: 10),
                   Row(children: [
@@ -721,7 +715,7 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
                   Row(children: [
                     Expanded(child: _f(_fixo, 'Aluguel/Fixo por dia (R\$)')),
                     const SizedBox(width: 8),
-                    Expanded(child: _f(_mDia, 'Lucro livre no dia (R\$)')),
+                    Expanded(child: _f(_mDia, 'Meta lucro livre dia (R\$)')),
                   ]),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -740,7 +734,7 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
           Card(
             child: ExpansionTile(
               title: const Text('Qual combustível compensa mais?'),
-              subtitle: const Text('Compare Gasolina, Etanol, Diesel, GNV e Elétrico', style: TextStyle(fontSize: 11, color: Colors.grey)),
+              subtitle: const Text('Compare Gasolina, Etanol e Diesel', style: TextStyle(fontSize: 11, color: Colors.grey)),
               children: [
                 Padding(
                   padding: const EdgeInsets.all(12),
@@ -748,14 +742,10 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
                     children: [
                       Row(children: [Expanded(child: _f(_pGas, 'Preço Gasolina (R\$)')), const SizedBox(width: 8), Expanded(child: _f(_pEta, 'Preço Etanol (R\$)'))]),
                       const SizedBox(height: 8),
-                      Row(children: [Expanded(child: _f(_pDie, 'Preço Diesel (R\$)')), const SizedBox(width: 8), Expanded(child: _f(_cGas, 'Km/L na Gasolina'))]),
+                      Row(children: [Expanded(child: _f(_pDie, 'Preço Diesel (R\$)')), const SizedBox(width: 8), Expanded(child: _f(_cDie, 'Km/L no Diesel'))]),
                       const SizedBox(height: 8),
-                      Row(children: [Expanded(child: _f(_cEta, 'Km/L no Etanol (opcional)')), const SizedBox(width: 8), Expanded(child: _f(_cDie, 'Km/L no Diesel'))]),
-                      const SizedBox(height: 8),
-                      Row(children: [Expanded(child: _f(_pGnv, 'Preço m³ GNV (R\$)')), const SizedBox(width: 8), Expanded(child: _f(_cGnv, 'Km por m³ no GNV'))]),
-                      const SizedBox(height: 8),
-                      Row(children: [Expanded(child: _f(_pEle, 'Preço kWh Elétrico (R\$)')), const SizedBox(width: 8), Expanded(child: _f(_cEle, 'Km por kWh Elétrico'))]),
-                      if (res.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(res, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF059669)))),
+                      _f(_cEta, 'Km/L no Etanol (opcional)'),
+                      if (res.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(res, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF059669)))),
                     ],
                   ),
                 ),
@@ -801,11 +791,11 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
   }
 
   Widget _f(TextEditingController c, String l) => TextField(
-    controller: c,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-  );
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+      );
 }
 class AbaFecharDia extends StatefulWidget {
   final SharedPreferences prefs;
@@ -882,7 +872,8 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
       widget.onReset();
     }
   }
-@override
+
+  @override
   Widget build(BuildContext context) {
     final b = widget.numFn(_bruto.text), k = widget.numFn(_km.text);
     final gasto = (k * widget.custoKm) + (b > 0 ? widget.fixoDia : 0.0);
@@ -939,7 +930,7 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => Share.share('Resumo Calc Km: Ganho total R\$ ${b.toStringAsFixed(2)} | Rodado ${k.toStringAsFixed(1)} km | Lucro livre R\$ ${lucro.toStringAsFixed(2)}'),
+                          onPressed: () => Share.share('Resumo Calc Km: Ganho total R\$ ${b.toStringAsFixed(2)} | Rodado: ${k.toStringAsFixed(1)} km | Lucro livre: R\$ ${lucro.toStringAsFixed(2)}'),
                           child: const Text('Enviar resumo', style: TextStyle(fontSize: 12)),
                         ),
                       ),
@@ -951,11 +942,11 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
           ),
           const SizedBox(height: 10),
           ...lista.map((e) => Card(
-            child: ListTile(
-              title: Text('${e['dt']} • Lucro livre: R\$ ${(e['l'] as num).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('Ganho total R\$ ${(e['b'] as num).toStringAsFixed(2)} • ${e['k']} km'),
-            ),
-          )),
+                child: ListTile(
+                  title: Text('${e['dt']} • Lucro livre: R\$ ${(e['l'] as num).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  subtitle: Text('Ganho total: R\$ ${(e['b'] as num).toStringAsFixed(2)} • ${e['k']} km'),
+                ),
+              )),
           const SizedBox(height: 12),
           const BannerAdBox(topo: false),
           const SizedBox(height: 36),
@@ -1000,22 +991,22 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
   }
 
   Widget _f(TextEditingController c, String l) => TextField(
-    controller: c,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-  );
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+      );
 
   Widget _fTempo(TextEditingController c, String l) => TextField(
-    controller: c,
-    keyboardType: TextInputType.number,
-    inputFormatters: [HoraMinFormatter()],
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(
-      labelText: l,
-      hintText: '__h __min',
-      isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-    ),
-  );
+        controller: c,
+        keyboardType: TextInputType.number,
+        inputFormatters: [HoraMinFormatter()],
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: l,
+          hintText: '__h : __m',
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
 }
