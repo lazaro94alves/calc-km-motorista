@@ -70,18 +70,11 @@ jobs:
           '
             dart run flutter_launcher_icons
           fi
-
-      - name: Gerar Chave Oficial, Certificado PEM e Assinatura Release
+- name: Restaurar Chave Oficial (SHA1 Original) e Configurar Release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          keytool -genkey -v -keystore android/app/upload-keystore.jks \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias upload -storepass calckm2026 -keypass calckm2026 \
-            -dname "CN=Lazaro Alves, OU=Mobile, O=CalcKm, L=Terra Nova, ST=PE, C=BR"
-
-          keytool -export -rfc \
-            -keystore android/app/upload-keystore.jks \
-            -alias upload -storepass calckm2026 \
-            -file android/app/upload_certificate.pem
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
 
           python3 -c '
           props = "storePassword=calckm2026\nkeyPassword=calckm2026\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n"
@@ -158,15 +151,13 @@ jobs:
           flutter pub get
           flutter build appbundle --release
 
-      - name: Preparar pacote final com AAB, Chave e Certificado PEM
+      - name: Preparar pacote final com AAB
         run: |
           mkdir -p pacote-playstore
           cp build/app/outputs/bundle/release/app-release.aab pacote-playstore/app-release.aab
-          cp android/app/upload-keystore.jks pacote-playstore/upload-keystore.jks
-          cp android/app/upload_certificate.pem pacote-playstore/upload_certificate.pem
 
-      - name: Disponibilizar Pacote Completo para Download
+      - name: Disponibilizar AAB Assinado para Download
         uses: actions/upload-artifact@v4
         with:
-          name: CalcKm-PlayStore-Definitivo
+          name: CalcKm-PlayStore-Oficial
           path: pacote-playstore/
