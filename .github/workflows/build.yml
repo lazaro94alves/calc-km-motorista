@@ -70,11 +70,9 @@ jobs:
           '
             dart run flutter_launcher_icons
           fi
-      - name: Restaurar Chave Oficial KEYSTORE_BASE64 e Configurar Assinatura Release
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      - name: Usar Chave Oficial upload-keystore.jks e Configurar Assinatura Release
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cp upload-keystore.jks android/app/upload-keystore.jks
           keytool -list -v -keystore android/app/upload-keystore.jks -alias upload -storepass calckm2026 | grep "SHA1:"
 
           python3 -c '
