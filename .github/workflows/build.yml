@@ -23,8 +23,16 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Criar estrutura Android e Configurar App
+      - name: Atualizar versao para 1.1.0+2 e Configurar Android
         run: |
+          python3 -c '
+          with open("pubspec.yaml", "r") as f:
+              pub = f.read()
+          pub = pub.replace("version: 1.0.0+1", "version: 1.1.0+2")
+          with open("pubspec.yaml", "w") as f:
+              f.write(pub)
+          '
+
           flutter create . --platforms=android --org com.lazaro --project-name calckm
 
           python3 -c '
@@ -148,7 +156,7 @@ jobs:
       - name: Instalar dependencias e compilar AAB assinado
         run: |
           flutter pub get
-          flutter build appbundle --release
+          flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols
 
       - name: Preparar pacote final com AAB
         run: |
@@ -158,5 +166,5 @@ jobs:
       - name: Disponibilizar AAB Oficial para Download
         uses: actions/upload-artifact@v4
         with:
-          name: CalcKm-PlayStore-Oficial
+          name: CalcKm-PlayStore-v1.1.0
           path: pacote-playstore/
