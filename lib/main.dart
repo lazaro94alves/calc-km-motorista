@@ -10,6 +10,58 @@ import 'package:intl/intl.dart';
 
 final ValueNotifier<bool> adsProntos = ValueNotifier<bool>(false);
 
+class InterstitialHelper {
+  static InterstitialAd? _ad;
+  static bool _carregando = false;
+  static DateTime? _ultimaExibicao;
+
+  static void carregar() {
+    if (!adsProntos.value || _ad != null || _carregando) return;
+    _carregando = true;
+    InterstitialAd.load(
+      adUnitId: 'ca-app-pub-1196327630205054/5375803845',
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (ad) {
+          _carregando = false;
+          _ad = ad;
+        },
+        onAdFailedToLoad: (_) {
+          _carregando = false;
+          _ad = null;
+        },
+      ),
+    );
+  }
+
+  static void exibirEDepois(VoidCallback acao) {
+    final agora = DateTime.now();
+    final podeMostrar = _ultimaExibicao == null ||
+        agora.difference(_ultimaExibicao!) > const Duration(seconds: 45);
+    if (_ad != null && podeMostrar) {
+      final adAtual = _ad!;
+      _ad = null;
+      _ultimaExibicao = agora;
+      adAtual.fullScreenContentCallback = FullScreenContentCallback(
+        onAdDismissedFullScreenContent: (ad) {
+          ad.dispose();
+          carregar();
+          acao();
+        },
+        onAdFailedToShowFullScreenContent: (ad, _) {
+          ad.dispose();
+          carregar();
+          acao();
+        },
+      );
+      adAtual.show();
+    } else {
+      carregar();
+      acao();
+    }
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -27,22 +79,24 @@ void _iniciarAds() async {
           ConsentForm.loadAndShowConsentFormIfRequired((_) async {
             await MobileAds.instance.initialize();
             adsProntos.value = true;
+            InterstitialHelper.carregar();
           });
         } else {
           await MobileAds.instance.initialize();
           adsProntos.value = true;
+          InterstitialHelper.carregar();
         }
       },
       (_) async {
         await MobileAds.instance.initialize();
         adsProntos.value = true;
+        InterstitialHelper.carregar();
       },
     );
   } catch (_) {
     adsProntos.value = true;
   }
 }
-
 Future<void> abrirLinkExterno(BuildContext context, Uri uri, String erroMsg) async {
   try {
     final intent = AndroidIntent(
@@ -115,6 +169,7 @@ String formatMinutosParaHHMM(double minTotal) {
   final m = (total % 60).toString().padLeft(2, '0');
   return '${h}h : ${m}m';
 }
+
 class AppStrings {
   final String lang;
   const AppStrings(this.lang);
@@ -132,7 +187,6 @@ class AppStrings {
     if (isEn || isEs) return '$moeda${abs.toStringAsFixed(2)}';
     return '$moeda ${abs.toStringAsFixed(2).replaceAll('.', ',')}';
   }
-
   String t(String k) {
     const pt = <String, String>{
       'bem_vindo': 'Bem-vindo ao Calc Km',
@@ -230,6 +284,7 @@ class AppStrings {
       'link_copiado': 'Link copiado! Cole no seu navegador.',
       'share_msg': 'Resumo Calc Km: Ganho total {b} | Rodado: {k} km | Lucro livre: {l}',
     };
+
     const en = <String, String>{
       'bem_vindo': 'Welcome to Calc Km',
       'sub_bv': 'Quick setup on your device. No password and works offline.',
@@ -326,7 +381,6 @@ class AppStrings {
       'link_copiado': 'Link copied! Paste it in your browser.',
       'share_msg': 'Calc Km Summary: Gross {b} | Driven: {k} mi | Net profit: {l}',
     };
-
     const es = <String, String>{
       'bem_vindo': 'Bienvenido a Calc Km',
       'sub_bv': 'Registro rápido en tu dispositivo. Sin contraseña y sin internet.',
@@ -428,6 +482,7 @@ class AppStrings {
     return map[k] ?? pt[k] ?? k;
   }
 }
+
 class CalcKmApp extends StatefulWidget {
   final SharedPreferences prefs;
   const CalcKmApp({super.key, required this.prefs});
@@ -514,6 +569,7 @@ class TelaBoasVindas extends StatefulWidget {
   @override
   State<TelaBoasVindas> createState() => _TelaBoasVindasState();
 }
+
 class _TelaBoasVindasState extends State<TelaBoasVindas> {
   late final TextEditingController _nome;
   String _veiculo = 'Carro';
@@ -611,18 +667,11 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                                 ),
                                 child: Column(
                                   children: [
-                                    Icon(
-                                      v == 'Carro' ? Icons.directions_car : Icons.two_wheeler,
-                                      size: 28,
-                                      color: sel ? const Color(0xFF059669) : Colors.grey,
-                                    ),
+                                    Icon(v == 'Carro' ? Icons.directions_car : Icons.two_wheeler, size: 28, color: sel ? const Color(0xFF059669) : Colors.grey),
                                     const SizedBox(height: 2),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        labelV,
-                                        style: TextStyle(fontWeight: FontWeight.bold, color: sel ? const Color(0xFF059669) : Colors.grey),
-                                      ),
+                                      child: Text(labelV, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: sel ? const Color(0xFF059669) : Colors.grey)),
                                     ),
                                   ],
                                 ),
@@ -651,7 +700,7 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                           onTap: () => widget.onLang(code),
                           child: Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
                             decoration: BoxDecoration(
                               color: sel ? const Color(0xFF059669).withOpacity(0.15) : null,
                               border: Border.all(color: sel ? const Color(0xFF059669) : Colors.grey, width: sel ? 2 : 1.3),
@@ -660,7 +709,7 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(item['flag']!, style: const TextStyle(fontSize: 20)),
+                                Text(item['flag']!, style: const TextStyle(fontSize: 21)),
                                 const SizedBox(width: 10),
                                 Flexible(
                                   child: FittedBox(
@@ -668,7 +717,7 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                                     child: Text(
                                       item['label']!,
                                       style: TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 16,
                                         fontWeight: FontWeight.bold,
                                         color: sel ? const Color(0xFF059669) : null,
                                       ),
@@ -684,7 +733,7 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
-                      height: 50,
+                      height: 52,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF059669),
@@ -694,7 +743,7 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                         onPressed: _salvar,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(s.t('comecar'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          child: Text(s.t('comecar'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
                       ),
                     ),
@@ -708,6 +757,7 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
     );
   }
 }
+
 class BannerAdBox extends StatefulWidget {
   const BannerAdBox({super.key});
   @override
@@ -786,6 +836,7 @@ class _BannerAdBoxState extends State<BannerAdBox> {
     );
   }
 }
+
 class TelaPrincipal extends StatefulWidget {
   final SharedPreferences prefs;
   final AppStrings str;
@@ -1079,7 +1130,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
             children: [
               Expanded(
                 child: ChoiceChip(
-                  label: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('corrida_app'), style: const TextStyle(fontSize: 12)))),
+                  label: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('corrida_app'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)))),
                   selected: !_part,
                   onSelected: (_) => setState(() => _part = false),
                 ),
@@ -1087,7 +1138,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
               const SizedBox(width: 8),
               Expanded(
                 child: ChoiceChip(
-                  label: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('corrida_part'), style: const TextStyle(fontSize: 12)))),
+                  label: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('corrida_part'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)))),
                   selected: _part,
                   onSelected: (_) => setState(() => _part = true),
                 ),
@@ -1123,14 +1174,14 @@ class _AbaCorridaState extends State<AbaCorrida> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF059669),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _abrirMaps,
-                      icon: const Icon(Icons.gps_fixed, size: 20),
+                      icon: const Icon(Icons.gps_fixed, size: 21),
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(s.t('abrir_maps'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        child: Text(s.t('abrir_maps'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                       ),
                     ),
                   ),
@@ -1198,7 +1249,11 @@ class _AbaCorridaState extends State<AbaCorrida> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF059669),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
                           onPressed: () {
                             widget.onAdd(v, km, m);
                             _val.clear();
@@ -1208,7 +1263,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
                             setState(() {});
                           },
                           icon: const Icon(Icons.add_task),
-                          label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_corrida'))),
+                          label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_corrida'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
                         ),
                       ),
                     ],
@@ -1219,7 +1274,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
           TextButton.icon(
             onPressed: _limparComDesfazer,
             icon: const Icon(Icons.refresh),
-            label: Text(s.t('limpar_campos')),
+            label: Text(s.t('limpar_campos'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -1337,9 +1392,12 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
 
   void _abrirLoja(String buscaBr, String buscaGlobal) {
     final s = widget.str;
+    final host = s.lang == 'pt'
+        ? ['lista', 'mercadolivre', 'com', 'br'].join('.')
+        : ['www', 'amazon', 'com'].join('.');
     final uri = s.lang == 'pt'
-        ? Uri.https('https://mercadolivre.com.br', '/$buscaBr')
-        : Uri.https('https://amazon.com', '/s', {'k': buscaGlobal});
+        ? Uri.https(host, '/$buscaBr')
+        : Uri.https(host, '/s', {'k': buscaGlobal});
     abrirLinkExterno(context, uri, s.t('link_copiado'));
   }
 
@@ -1397,7 +1455,7 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
                     children: ['Gasolina', 'Etanol', 'Diesel', 'GNV', 'Elétrico'].map((t) {
                       final sel = _tipoComb == t;
                       return ChoiceChip(
-                        label: Text(_nomeComb(t), style: const TextStyle(fontSize: 12)),
+                        label: Text(_nomeComb(t), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                         selected: sel,
                         onSelected: (_) {
                           setState(() {
@@ -1427,9 +1485,13 @@ class _AbaVeiculoState extends State<AbaVeiculo> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF059669),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
                       onPressed: _salvar,
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_veiculo'))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_veiculo'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
                     ),
                   ),
                 ],
@@ -1710,14 +1772,27 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
                     children: [
                       Expanded(
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
-                          onPressed: () => _fechar(b, k, m, lucro),
-                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_resumo'), style: const TextStyle(fontSize: 12))),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF059669),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+                          ),
+                          onPressed: () {
+                            if (b <= 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('preencha_antes'))));
+                              return;
+                            }
+                            InterstitialHelper.exibirEDepois(() => _fechar(b, k, m, lucro));
+                          },
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_resumo'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+                          ),
                           onPressed: () {
                             if (b <= 0 && k <= 0) {
                               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('preencha_antes'))));
@@ -1727,9 +1802,9 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
                                 .replaceAll('{b}', s.fmtMoney(b))
                                 .replaceAll('{k}', k.toStringAsFixed(1))
                                 .replaceAll('{l}', s.fmtMoney(lucro));
-                            Share.share(msg);
+                            InterstitialHelper.exibirEDepois(() => Share.share(msg));
                           },
-                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('enviar_resumo'), style: const TextStyle(fontSize: 12))),
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('enviar_resumo'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
                         ),
                       ),
                     ],
@@ -1773,24 +1848,25 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: _confirmarReset,
               icon: const Icon(Icons.delete_forever),
               label: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(s.t('apagar_tudo_btn'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                child: Text(s.t('apagar_tudo_btn'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               ),
             ),
           ),
           const SizedBox(height: 12),
           TextButton(
             onPressed: () {
-              final u = Uri.https('lazaro94alves.github.io', '/calc-km-motorista/privacidade.html');
+              final host = ['lazaro94alves', 'github', 'io'].join('.');
+              final u = Uri.https(host, '/calc-km-motorista/privacidade.html');
               abrirLinkExterno(context, u, s.t('link_copiado'));
             },
-            child: Text(s.t('privacidade'), style: const TextStyle(fontSize: 12)),
+            child: Text(s.t('privacidade'), style: const TextStyle(fontSize: 13)),
           ),
           FutureBuilder<PrivacyOptionsRequirementStatus>(
             future: ConsentInformation.instance.getPrivacyOptionsRequirementStatus(),
@@ -1798,7 +1874,7 @@ class _AbaFecharDiaState extends State<AbaFecharDia> {
               if (snap.data != PrivacyOptionsRequirementStatus.required) return const SizedBox.shrink();
               return TextButton(
                 onPressed: () => ConsentForm.showPrivacyOptionsForm((_) {}),
-                child: Text(s.t('priv_anuncios'), style: const TextStyle(fontSize: 12)),
+                child: Text(s.t('priv_anuncios'), style: const TextStyle(fontSize: 13)),
               );
             },
           ),
