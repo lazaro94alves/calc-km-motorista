@@ -56,7 +56,7 @@ jobs:
 
           admob = """        <meta-data
                       android:name="com.google.android.gms.ads.APPLICATION_ID"
-                      android:value="ca-app-pub-9381845697111085~1652198002"/>
+                      android:value="ca-app-pub-1196327630205054~9160398936"/>
               </application>"""
 
           xml = xml.replace("<application", perms, 1)
