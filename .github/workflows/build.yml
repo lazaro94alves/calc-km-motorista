@@ -26,9 +26,10 @@ jobs:
       - name: Atualizar versao para 1.1.0+2 e Configurar Android
         run: |
           python3 -c '
+          import re
           with open("pubspec.yaml", "r") as f:
               pub = f.read()
-          pub = pub.replace("version: 1.0.0+1", "version: 1.1.0+2")
+          pub = re.sub(r"version:\s*.*", "version: 1.1.0+2", pub, count=1)
           with open("pubspec.yaml", "w") as f:
               f.write(pub)
           '
@@ -36,6 +37,7 @@ jobs:
           flutter create . --platforms=android --org com.lazaro --project-name calckm
 
           python3 -c '
+          import re
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, "r") as f:
               xml = f.read()
@@ -61,7 +63,7 @@ jobs:
 
           xml = xml.replace("<application", perms, 1)
           xml = xml.replace("</application>", admob, 1)
-          xml = xml.replace("android:label=\"calckm\"", "android:label=\"Calc Km: Lucro Motorista\"")
+          xml = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Calc Km\"", xml, count=1)
 
           with open(path, "w") as f:
               f.write(xml)
