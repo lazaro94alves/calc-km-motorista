@@ -246,6 +246,7 @@ String formatMinutosParaHHMM(double minTotal) {
   final m = (total % 60).toString().padLeft(2, '0');
   return '${h}h : ${m}m';
 }
+
 class AppStrings {
   final String lang;
   const AppStrings(this.lang);
@@ -890,6 +891,7 @@ class _CadastroPageState extends State<CadastroPage> {
     );
   }
 }
+
 class BannerAdBox extends StatefulWidget {
   const BannerAdBox({super.key});
   @override
@@ -1191,6 +1193,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     );
   }
 }
+
 class AbaCorrida extends StatefulWidget {
   final SharedPreferences prefs;
   final AppStrings str;
@@ -1284,11 +1287,12 @@ class _AbaCorridaState extends State<AbaCorrida> {
     if (_abrindoMaps) return;
     _abrindoMaps = true;
     Future.delayed(const Duration(seconds: 1), () => _abrindoMaps = false);
+    final hostMaps = ['maps', 'google', 'com'].join('.');
     abrirLinkExterno(
       context,
       Uri.parse('geo:0,0?q='),
       widget.str.t('link_copiado'),
-      fallbackUri: Uri.https('https://google.com', '/'),
+      fallbackUri: Uri.https(hostMaps, '/'),
     );
   }
 
@@ -1330,7 +1334,6 @@ class _AbaCorridaState extends State<AbaCorrida> {
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.str;
@@ -1473,6 +1476,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
               ),
             ),
           ),
+
           const SizedBox(height: 10),
           if (_part)
             Card(
@@ -1638,7 +1642,462 @@ class _AbaCorridaState extends State<AbaCorrida> {
         decoration: InputDecoration(
           labelText: l,
           hintText: '00h : 00m',
-      Future<void> _confirmarReset() async {
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+}
+class AbaVeiculo extends StatefulWidget {
+  final SharedPreferences prefs;
+  final AppStrings str;
+  final int resetTick;
+  final VoidCallback onSave;
+  const AbaVeiculo({
+    super.key,
+    required this.prefs,
+    required this.str,
+    required this.resetTick,
+    required this.onSave,
+  });
+  @override
+  State<AbaVeiculo> createState() => _AbaVeiculoState();
+}
+
+class _AbaVeiculoState extends State<AbaVeiculo> {
+  late String _comb;
+  late final TextEditingController _preco;
+  late final TextEditingController _cons;
+  late final TextEditingController _fixo;
+  late final TextEditingController _meta;
+  late final TextEditingController _pGas;
+  late final TextEditingController _cGas;
+  late final TextEditingController _pEta;
+  late final TextEditingController _cEta;
+  late final TextEditingController _pDie;
+  late final TextEditingController _cDie;
+  bool _abrindoLoja = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _comb = widget.prefs.getString('tipo_comb') ?? 'Gasolina';
+    final c = widget.str.useComma;
+    _preco = TextEditingController(text: formatInputNum(widget.prefs.getDouble('preco_comb') ?? 0, useComma: c));
+    _cons = TextEditingController(text: formatInputNum(widget.prefs.getDouble('consumo_km_l') ?? 0, useComma: c));
+    _fixo = TextEditingController(text: formatInputNum(widget.prefs.getDouble('custo_fixo_dia') ?? 0, useComma: c));
+    _meta = TextEditingController(text: formatInputNum(widget.prefs.getDouble('meta_diaria_livre') ?? 0, useComma: c));
+    _pGas = TextEditingController(text: formatInputNum(widget.prefs.getDouble('cmp_p_gas') ?? 0, useComma: c));
+    _cGas = TextEditingController(text: formatInputNum(widget.prefs.getDouble('cmp_c_gas') ?? 0, useComma: c));
+    _pEta = TextEditingController(text: formatInputNum(widget.prefs.getDouble('cmp_p_eta') ?? 0, useComma: c));
+    _cEta = TextEditingController(text: formatInputNum(widget.prefs.getDouble('cmp_c_eta') ?? 0, useComma: c));
+    _pDie = TextEditingController(text: formatInputNum(widget.prefs.getDouble('cmp_p_die') ?? 0, useComma: c));
+    _cDie = TextEditingController(text: formatInputNum(widget.prefs.getDouble('cmp_c_die') ?? 0, useComma: c));
+  }
+
+  @override
+  void didUpdateWidget(covariant AbaVeiculo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetTick != widget.resetTick) {
+      _comb = 'Gasolina';
+      _preco.clear();
+      _cons.clear();
+      _fixo.clear();
+      _meta.clear();
+      _pGas.clear();
+      _cGas.clear();
+      _pEta.clear();
+      _cEta.clear();
+      _pDie.clear();
+      _cDie.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _preco.dispose();
+    _cons.dispose();
+    _fixo.dispose();
+    _meta.dispose();
+    _pGas.dispose();
+    _cGas.dispose();
+    _pEta.dispose();
+    _cEta.dispose();
+    _pDie.dispose();
+    _cDie.dispose();
+    super.dispose();
+  }
+
+  void _salvar() {
+    FocusScope.of(context).unfocus();
+    widget.prefs.setString('tipo_comb', _comb);
+    widget.prefs.setDouble('preco_comb', parseNumSeguro(_preco.text));
+    widget.prefs.setDouble('consumo_km_l', parseNumSeguro(_cons.text));
+    widget.prefs.setDouble('custo_fixo_dia', parseNumSeguro(_fixo.text));
+    widget.prefs.setDouble('meta_diaria_livre', parseNumSeguro(_meta.text));
+    widget.onSave();
+    mostrarAviso(context, widget.str.t('veiculo_salvo'), cor: const Color(0xFF059669));
+  }
+
+  void _abrirOferta(String termo) {
+    if (_abrindoLoja) return;
+    _abrindoLoja = true;
+    Future.delayed(const Duration(seconds: 1), () => _abrindoLoja = false);
+    final q = Uri.encodeComponent(termo);
+    if (widget.str.lang == 'pt') {
+      abrirLinkExterno(
+        context,
+        Uri.parse('https://mercadolivre.com.br'),
+        widget.str.t('link_copiado'),
+      );
+    } else {
+      abrirLinkExterno(
+        context,
+        Uri.parse('https://amazon.com'),
+        widget.str.t('link_copiado'),
+      );
+    }
+  }
+
+  String _nomeComb(AppStrings s, String id) {
+    switch (id) {
+      case 'Etanol':
+        return s.t('etanol');
+      case 'Diesel':
+        return s.t('diesel');
+      case 'GNV':
+        return s.t('gnv');
+      case 'Elétrico':
+        return s.t('eletrico');
+      default:
+        return s.t('gasolina');
+    }
+  }
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.str;
+    final combs = ['Gasolina', 'Etanol', 'Diesel', 'GNV', 'Elétrico'];
+    final nomeAtivo = _nomeComb(s, _comb);
+
+    final labelPreco = _comb == 'GNV'
+        ? '${s.t('preco_gnv')} (${s.moeda})'
+        : (_comb == 'Elétrico'
+            ? '${s.t('preco_ele')} (${s.moeda})'
+            : '${s.t('preco_liq').replaceAll('{c}', nomeAtivo)} (${s.moeda})');
+
+    final labelCons = _comb == 'GNV'
+        ? s.t('cons_gnv')
+        : (_comb == 'Elétrico' ? s.t('cons_ele') : s.t('cons_liq'));
+
+    final pG = parseNumSeguro(_pGas.text);
+    final cG = parseNumSeguro(_cGas.text);
+    final pE = parseNumSeguro(_pEta.text);
+    final cE = parseNumSeguro(_cEta.text);
+    final pD = parseNumSeguro(_pDie.text);
+    final cD = parseNumSeguro(_cDie.text);
+
+    final candidatos = <Map<String, dynamic>>[];
+    if (pG > 0 && cG > 0) candidatos.add({'nome': s.t('gasolina'), 'custo': pG / cG});
+    if (pE > 0 && cE > 0) candidatos.add({'nome': s.t('etanol'), 'custo': pE / cE});
+    if (pD > 0 && cD > 0) candidatos.add({'nome': s.t('diesel'), 'custo': pD / cD});
+    candidatos.sort((a, b) => (a['custo'] as double).compareTo(b['custo'] as double));
+    final melhor = candidatos.isNotEmpty ? candidatos.first : null;
+
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(s.t('gastos_meta'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: combs.map((id) {
+                      final sel = _comb == id;
+                      return ChoiceChip(
+                        label: Text(_nomeComb(s, id), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        selected: sel,
+                        onSelected: (_) => setState(() => _comb = id),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: _num(_preco, labelPreco, 'cmp_preco')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _num(_cons, labelCons, 'cmp_cons')),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: _num(_fixo, '${s.t('fixo_dia')} (${s.moeda})', 'cmp_fixo')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _num(_meta, '${s.t('meta_dia')} (${s.moeda})', 'cmp_meta', action: TextInputAction.done)),
+                  ]),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    onPressed: _salvar,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_veiculo'), style: const TextStyle(fontWeight: FontWeight.bold))),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(s.t('qual_compensa'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text(s.t('compare_comb'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: _num(_pGas, '${s.t('p_gas')} (${s.moeda})', 'cmp_p_gas')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _num(_cGas, s.t('c_gas'), 'cmp_c_gas')),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: _num(_pEta, '${s.t('p_eta')} (${s.moeda})', 'cmp_p_eta')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _num(_cEta, s.t('c_eta'), 'cmp_c_eta')),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: _num(_pDie, '${s.t('p_die')} (${s.moeda})', 'cmp_p_die')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _num(_cDie, s.t('c_die'), 'cmp_c_die', action: TextInputAction.done)),
+                  ]),
+                  if (melhor != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: const Color(0xFF059669).withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                      child: Text(
+                        s.t('melhor_comb')
+                            .replaceAll('{c}', melhor['nome'] as String)
+                            .replaceAll('{v}', s.fmtMoney(melhor['custo'] as double)),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(s.t('acessorios'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text(s.t('links_ext'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.phone_android, color: Color(0xFF059669)),
+                    title: Text(s.t('suporte'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    subtitle: Text(s.t('ver_ofertas'), style: const TextStyle(fontSize: 11)),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => _abrirOferta(s.t('suporte')),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.battery_charging_full, color: Color(0xFF059669)),
+                    title: Text(s.t('carregador'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    subtitle: Text(s.t('ver_ofertas'), style: const TextStyle(fontSize: 11)),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => _abrirOferta(s.t('carregador')),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.videocam_outlined, color: Color(0xFF059669)),
+                    title: Text(s.t('camera'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    subtitle: Text(s.t('ver_ofertas'), style: const TextStyle(fontSize: 11)),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => _abrirOferta(s.t('camera')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _num(TextEditingController c, String l, String prefKey, {TextInputAction action = TextInputAction.next}) => TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: action,
+        inputFormatters: [DecimalInputFormatter()],
+        onChanged: (_) {
+          if (prefKey.startsWith('cmp_p_') || prefKey.startsWith('cmp_c_')) {
+            widget.prefs.setDouble(prefKey, parseNumSeguro(c.text));
+          }
+          setState(() {});
+        },
+        onSubmitted: (_) {
+          if (action == TextInputAction.done) FocusScope.of(context).unfocus();
+        },
+        decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+      );
+}
+class AbaFecharDia extends StatefulWidget {
+  final SharedPreferences prefs;
+  final AppStrings str;
+  final double custoKm;
+  final double fixoDia;
+  final double metaDia;
+  final double brutoAtual;
+  final double kmAtual;
+  final double minAtual;
+  final VoidCallback onSyncChanged;
+  final VoidCallback onReset;
+  const AbaFecharDia({
+    super.key,
+    required this.prefs,
+    required this.str,
+    required this.custoKm,
+    required this.fixoDia,
+    required this.metaDia,
+    required this.brutoAtual,
+    required this.kmAtual,
+    required this.minAtual,
+    required this.onSyncChanged,
+    required this.onReset,
+  });
+  @override
+  State<AbaFecharDia> createState() => _AbaFecharDiaState();
+}
+
+class _AbaFecharDiaState extends State<AbaFecharDia> {
+  late final TextEditingController _bruto;
+  late final TextEditingController _km;
+  late final TextEditingController _tempo;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.str.useComma;
+    _bruto = TextEditingController(text: formatInputNum(widget.brutoAtual, useComma: c));
+    _km = TextEditingController(text: formatInputNum(widget.kmAtual, maxDec: 1, useComma: c));
+    _tempo = TextEditingController(text: formatMinutosParaHHMM(widget.minAtual));
+  }
+
+  @override
+  void didUpdateWidget(covariant AbaFecharDia oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final c = widget.str.useComma;
+    if (oldWidget.brutoAtual != widget.brutoAtual &&
+        (parseNumSeguro(_bruto.text) - widget.brutoAtual).abs() > 0.005) {
+      _bruto.text = formatInputNum(widget.brutoAtual, useComma: c);
+    }
+    if (oldWidget.kmAtual != widget.kmAtual &&
+        (parseNumSeguro(_km.text) - widget.kmAtual).abs() > 0.05) {
+      _km.text = formatInputNum(widget.kmAtual, maxDec: 1, useComma: c);
+    }
+    if (oldWidget.minAtual != widget.minAtual &&
+        (parseTempoMinutos(_tempo.text) - widget.minAtual).abs() > 0.5) {
+      _tempo.text = formatMinutosParaHHMM(widget.minAtual);
+    }
+  }
+
+  @override
+  void dispose() {
+    _bruto.dispose();
+    _km.dispose();
+    _tempo.dispose();
+    super.dispose();
+  }
+
+  void _aoDigitarManual() {
+    final b = parseNumSeguro(_bruto.text);
+    final k = parseNumSeguro(_km.text);
+    final m = parseTempoMinutos(_tempo.text);
+    if ((widget.prefs.getString('dia_iso') ?? '').isEmpty && (b > 0 || k > 0 || m > 0)) {
+      widget.prefs.setString('dia_iso', DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    }
+    widget.prefs.setDouble('dia_bruto', b);
+    widget.prefs.setDouble('dia_km', k);
+    widget.prefs.setDouble('dia_min', m);
+    widget.onSyncChanged();
+    setState(() {});
+  }
+
+  List<Map<String, dynamic>> _hist() {
+    final raw = widget.prefs.getString('hist_dias') ?? '[]';
+    try {
+      final dec = jsonDecode(raw);
+      if (dec is List) {
+        return dec.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  String _formatarDataItem(Map<String, dynamic> e) {
+    final iso = (e['iso'] ?? '').toString();
+    if (iso.isNotEmpty) {
+      try {
+        final dt = DateFormat('yyyy-MM-dd').parse(iso);
+        return DateFormat(widget.str.dataFmt).format(dt);
+      } catch (_) {}
+    }
+    return (e['dt'] ?? '').toString();
+  }
+
+  Future<void> _fechar(double b, double k, double m, double lucro) async {
+    FocusScope.of(context).unfocus();
+    final iso = (widget.prefs.getString('dia_iso') ?? '').isNotEmpty
+        ? widget.prefs.getString('dia_iso')!
+        : DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final lista = _hist();
+    lista.insert(0, {'iso': iso, 'b': b, 'k': k, 'm': m, 'l': lucro});
+    if (lista.length > 7) lista.removeRange(7, lista.length);
+    await widget.prefs.setString('hist_dias', jsonEncode(lista));
+    await widget.prefs.remove('dia_bruto');
+    await widget.prefs.remove('dia_km');
+    await widget.prefs.remove('dia_min');
+    await widget.prefs.remove('dia_iso');
+    _bruto.clear();
+    _km.clear();
+    _tempo.clear();
+    widget.onSyncChanged();
+    if (!mounted) return;
+    setState(() {});
+    mostrarAviso(context, widget.str.t('resumo_salvo'), cor: const Color(0xFF059669));
+  }
+
+  Future<void> _excluirItemHist(int idx) async {
+    final lista = _hist();
+    if (idx < 0 || idx >= lista.length) return;
+    lista.removeAt(idx);
+    await widget.prefs.setString('hist_dias', jsonEncode(lista));
+    if (!mounted) return;
+    setState(() {});
+    mostrarAviso(context, widget.str.t('item_removido'));
+  }
+
+  Future<void> _confirmarReset() async {
     FocusScope.of(context).unfocus();
     final s = widget.str;
     final sim = await showDialog<bool>(
@@ -1769,7 +2228,6 @@ class _AbaCorridaState extends State<AbaCorrida> {
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: mediaHora < 0 ? const Color(0xFFDC2626) : const Color(0xFF059669)),
                     ),
                   ],
-
                   const SizedBox(height: 12),
                   Row(
                     children: [
