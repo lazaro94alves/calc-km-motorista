@@ -246,7 +246,6 @@ String formatMinutosParaHHMM(double minTotal) {
   final m = (total % 60).toString().padLeft(2, '0');
   return '${h}h : ${m}m';
 }
-
 class AppStrings {
   final String lang;
   const AppStrings(this.lang);
@@ -891,185 +890,105 @@ class _CadastroPageState extends State<CadastroPage> {
     );
   }
 }
-class _CadastroPageState extends State<CadastroPage> {
-  late final TextEditingController _nome;
-  late String _veiculo;
-  bool _salvando = false;
+class BannerAdBox extends StatefulWidget {
+  const BannerAdBox({super.key});
+  @override
+  State<BannerAdBox> createState() => _BannerAdBoxState();
+}
+
+class _BannerAdBoxState extends State<BannerAdBox> {
+  BannerAd? _ad;
+  bool _ok = false;
+  int _tentativas = 0;
+  int _ultimaLargura = 0;
+  Timer? _retry;
 
   @override
   void initState() {
     super.initState();
-    _nome = TextEditingController(text: widget.prefs.getString('user_nome') ?? '');
-    _veiculo = widget.prefs.getString('user_veiculo') ?? 'Carro';
+    adsProntos.addListener(_onAdsReady);
+    retryBannerTick.addListener(_onRetryTick);
+  }
+
+  void _onAdsReady() {
+    if (adsProntos.value && _ad == null && mounted && _ultimaLargura > 0) {
+      _load(_ultimaLargura);
+    }
+  }
+
+  void _onRetryTick() {
+    if (adsProntos.value && !_ok && _ad == null && mounted && _ultimaLargura > 0) {
+      if (_tentativas >= 5) _tentativas = 4;
+      _load(_ultimaLargura);
+    }
+  }
+
+  Future<void> _load(int largura) async {
+    if (_tentativas >= 5) return;
+    _tentativas++;
+    try {
+      final w = largura.clamp(320, 480);
+      final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(w);
+      if (size == null) return;
+      late final BannerAd banner;
+      banner = BannerAd(
+        adUnitId: 'ca-app-pub-1196327630205054/4838010548',
+        size: size,
+        request: const AdRequest(),
+        listener: BannerAdListener(
+          onAdLoaded: (_) {
+            if (mounted) {
+              setState(() {
+                _ad = banner;
+                _ok = true;
+              });
+            }
+          },
+          onAdFailedToLoad: (a, _) {
+            a.dispose();
+            _retry?.cancel();
+            final espera = _tentativas <= 1 ? 5 : (_tentativas == 2 ? 15 : 60);
+            _retry = Timer(Duration(seconds: espera), () {
+              if (mounted && !_ok) _load(w);
+            });
+          },
+        ),
+      );
+      await banner.load();
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _nome.dispose();
+    adsProntos.removeListener(_onAdsReady);
+    retryBannerTick.removeListener(_onRetryTick);
+    _retry?.cancel();
+    _ad?.dispose();
     super.dispose();
-  }
-
-  void _salvar() {
-    if (_salvando) return;
-    final n = _nome.text.trim();
-    if (n.isEmpty) {
-      mostrarAviso(context, widget.str.t('erro_nome'));
-      return;
-    }
-    _salvando = true;
-    widget.prefs.setString('user_nome', n);
-    widget.prefs.setString('user_veiculo', _veiculo);
-    widget.prefs.setString('app_lang', widget.langAtual);
-    widget.prefs.setBool('setup_ok', true);
-    widget.onDone();
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.str;
-    const idiomas = [
-      {'code': 'pt', 'flag': '🇧🇷', 'label': 'Português'},
-      {'code': 'en', 'flag': '🇺🇸', 'label': 'English'},
-      {'code': 'es', 'flag': '🇪🇸', 'label': 'Español'},
-    ];
-
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.speed_rounded, size: 52, color: Color(0xFF059669)),
-                      const SizedBox(height: 8),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(s.t('bem_vindo'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(s.t('sub_bv'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _nome,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [LengthLimitingTextInputFormatter(25)],
-                        onSubmitted: (_) => _salvar(),
-                        decoration: InputDecoration(
-                          labelText: s.t('digite_nome'),
-                          prefixIcon: const Icon(Icons.person_outline),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: ['Carro', 'Moto'].map((v) {
-                          final sel = _veiculo == v;
-                          final labelV = v == 'Carro' ? s.t('carro') : s.t('moto');
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(right: v == 'Carro' ? 6 : 0, left: v == 'Moto' ? 6 : 0),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () => setState(() => _veiculo = v),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: sel ? const Color(0xFF059669).withOpacity(0.15) : null,
-                                    border: Border.all(color: sel ? const Color(0xFF059669) : Colors.grey, width: 2),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Icon(v == 'Carro' ? Icons.directions_car : Icons.two_wheeler, size: 28, color: sel ? const Color(0xFF059669) : Colors.grey),
-                                      const SizedBox(height: 2),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(labelV, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: sel ? const Color(0xFF059669) : Colors.grey)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(s.t('idioma'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      ),
-                      const SizedBox(height: 6),
-                      ...idiomas.map((item) {
-                        final code = item['code']!;
-                        final sel = widget.langAtual == code;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => widget.onLang(code),
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
-                              decoration: BoxDecoration(
-                                color: sel ? const Color(0xFF059669).withOpacity(0.15) : null,
-                                border: Border.all(color: sel ? const Color(0xFF059669) : Colors.grey, width: sel ? 2 : 1.3),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(item['flag']!, style: const TextStyle(fontSize: 21)),
-                                  const SizedBox(width: 10),
-                                  Flexible(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        item['label']!,
-                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: sel ? const Color(0xFF059669) : null),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                          ),
-                          onPressed: _salvar,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(s.t('comecar'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth.truncate();
+        if (w > 0 && _ultimaLargura != w) {
+          _ultimaLargura = w;
+          if (adsProntos.value && _ad == null && !_ok) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && adsProntos.value && _ad == null && !_ok) _load(w);
+            });
+          }
+        }
+        if (!_ok || _ad == null) return const SizedBox.shrink();
+        return Container(
+          width: double.infinity,
+          height: _ad!.size.height.toDouble() + 4,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.25)))),
+          child: SizedBox(width: _ad!.size.width.toDouble(), height: _ad!.size.height.toDouble(), child: AdWidget(ad: _ad!)),
+        );
+      },
     );
   }
 }
@@ -1130,7 +1049,6 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       mostrarAviso(context, AppStrings(novo).t('aviso_unidade'), seg: 4);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.str;
@@ -1412,6 +1330,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.str;
@@ -1598,7 +1517,128 @@ class _AbaCorridaState extends State<AbaCorrida> {
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                     if (partida > 0) ...[
-            Future<void> _confirmarReset() async {
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            if (_enviandoOrc) return;
+                            _enviandoOrc = true;
+                            Future.delayed(const Duration(seconds: 1), () => _enviandoOrc = false);
+                            final txt = s.t('orcamento_msg')
+                                .replaceAll('{k}', s.fmtDist(km))
+                                .replaceAll('{ida}', s.fmtMoney(partida))
+                                .replaceAll('{iv}', s.fmtMoney(idaVolta));
+                            compartilharSeguro(context, txt, s.t('valor_copiado'));
+                          },
+                          icon: const Icon(Icons.share, size: 18),
+                          label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('enviar_orcamento'))),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            )
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: cor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                      child: Center(child: Text(msg, textAlign: TextAlign.center, style: TextStyle(color: cor, fontWeight: FontWeight.bold, fontSize: 13))),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(s.t('lucro_livre_corrida'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(s.fmtMoney(lucro), style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: cor)),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      alignment: WrapAlignment.spaceAround,
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: [
+                        Text('${s.t('ganho_dist')}: ${s.fmtMoney(rKm)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        Text('${s.t('ganho_hora')}: ${s.fmtMoney(rHora)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        Text('${s.t('gasto')}: ${s.fmtMoney(custo)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      ],
+                    ),
+                    if (v > 0) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF059669),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () {
+                            FocusScope.of(context).unfocus();
+                            _val.clear();
+                            _busca.clear();
+                            _viagem.clear();
+                            _tempo.clear();
+                            _limparRascunhoDisco();
+                            widget.onAdd(v, km, m);
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.add_circle_outline),
+                          label: FittedBox(fit: BoxFit.scaleDown, child: Text(s.t('salvar_corrida'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          if (temAlgumCampo) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _limparComDesfazer,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(s.t('limpar_campos')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _campo(TextEditingController c, String l, {TextInputAction action = TextInputAction.next}) => TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: action,
+        inputFormatters: [DecimalInputFormatter()],
+        onChanged: (_) {
+          setState(() {});
+          _agendarRascunho();
+        },
+        onSubmitted: (_) {
+          if (action == TextInputAction.done) FocusScope.of(context).unfocus();
+        },
+        decoration: InputDecoration(labelText: l, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+      );
+
+  Widget _campoTempo(TextEditingController c, String l) => TextField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [HoraMinFormatter()],
+        onChanged: (_) {
+          setState(() {});
+          _agendarRascunho();
+        },
+        onSubmitted: (_) => FocusScope.of(context).unfocus(),
+        decoration: InputDecoration(
+          labelText: l,
+          hintText: '00h : 00m',
+      Future<void> _confirmarReset() async {
     FocusScope.of(context).unfocus();
     final s = widget.str;
     final sim = await showDialog<bool>(
@@ -1729,6 +1769,7 @@ class _AbaCorridaState extends State<AbaCorrida> {
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: mediaHora < 0 ? const Color(0xFFDC2626) : const Color(0xFF059669)),
                     ),
                   ],
+
                   const SizedBox(height: 12),
                   Row(
                     children: [
