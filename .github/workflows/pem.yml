@@ -1,16 +1,21 @@
-name: Gerar Certificado PEM
+name: Gerar Chave Nova e PEM
 on: [push, workflow_dispatch]
 jobs:
   pem:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '17'
-      - run: keytool -export -rfc -keystore upload-keystore.jks -alias upload -storepass calckm2026 -file upload_certificate.pem
+      - run: |
+          keytool -genkeypair -v -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass calckm2026 -keypass calckm2026 -dname "CN=Lazaro Alves, OU=Dev, O=Lazaro, L=Terra Nova, ST=PE, C=BR"
+          keytool -export -rfc -keystore upload-keystore.jks -alias upload -storepass calckm2026 -file upload_certificate.pem
+          base64 -w 0 upload-keystore.jks > keystore_base64.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Certificado-PEM
-          path: upload_certificate.pem
+          name: Nova-Chave-Definitiva
+          path: |
+            upload-keystore.jks
+            upload_certificate.pem
+            keystore_base64.txt
