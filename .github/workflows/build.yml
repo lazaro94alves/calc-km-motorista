@@ -19,7 +19,7 @@ jobs:
           channel: 'stable'
           cache: true
       - run: |
-          sed -i 's/^version:.*/version: 1.1.0+2/' pubspec.yaml
+          sed -i 's/^version:.*/version: 1.1.0+3/' pubspec.yaml
           mkdir -p assets
           cp 20261201_065358.jpg assets/logo.jpg || true
       - run: flutter create --platforms=android --org com.lazaro --project-name calckm .
@@ -28,7 +28,7 @@ jobs:
           sed -i 's|android:label="calckm"|android:label="Calc Km"|' android/app/src/main/AndroidManifest.xml
           sed -i 's|</application>|<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-1196327630205654~9160390936"/></application>|' android/app/src/main/AndroidManifest.xml
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 21/g' android/app/build.gradle android/app/build.gradle.kts || true
-          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/g' android/app/build.gradle android/app/build.gradle.kts || true
+          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 36/g' android/app/build.gradle android/app/build.gradle.kts || true
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/g' android/app/build.gradle android/app/build.gradle.kts || true
           sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.create("release") { storeFile = file("upload-keystore.jks"); storePassword = System.getenv("KEYSTORE_PASSWORD"); keyAlias = System.getenv("KEY_ALIAS"); keyPassword = System.getenv("KEY_PASSWORD") }/' android/app/build.gradle.kts || true
           printf "\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    buildTypes {\n        getByName(\"release\") {\n            proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")\n        }\n    }\n}\n" >> android/app/build.gradle.kts || true
